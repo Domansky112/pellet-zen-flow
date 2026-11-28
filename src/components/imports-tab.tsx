@@ -525,6 +525,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
 }) {
   const closed = wagon.status === "zamkniety";
   const [open, setOpen] = useState(false);
+  const show = !closed || open;
   const [delW, setDelW] = useState(false);
   const [delH, setDelH] = useState<any | null>(null);
   const [revStock, setRevStock] = useState(false);
@@ -641,6 +642,15 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
     onError: (e: any) => toast.error(e.message),
   });
 
+  const head = (
+    <>
+      <span className="font-semibold">Wagon {wagon.wagon_number}</span>
+      <span className="text-sm text-muted-foreground">{supplierName} · {wagon.arrival_date}</span>
+      {closed ? <Badge variant="secondary">Zamknięty</Badge> : <Badge variant="outline">Otwarty</Badge>}
+      <span className="text-xs text-muted-foreground">{kursy(hauls.length)}</span>
+    </>
+  );
+
   return (
     <div className="rounded-lg border p-4 space-y-3">
       <div className="flex flex-wrap items-center gap-2 justify-between">
@@ -654,14 +664,15 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
           </div>
         ) : (
         <div className="flex items-center gap-1 flex-wrap">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-            className="flex items-center gap-2 flex-wrap rounded-md px-1 -ml-1 py-1 text-left hover:bg-muted/60">
-            <ChevronRight className={"h-4 w-4 shrink-0 text-muted-foreground transition-transform" + (open ? " rotate-90" : "")} />
-            <span className="font-semibold">Wagon {wagon.wagon_number}</span>
-            <span className="text-sm text-muted-foreground">{supplierName} · {wagon.arrival_date}</span>
-            {closed ? <Badge variant="secondary">Zamknięty</Badge> : <Badge variant="outline">Otwarty</Badge>}
-            <span className="text-xs text-muted-foreground">{kursy(hauls.length)}</span>
-          </button>
+          {closed ? (
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+              className="flex items-center gap-2 flex-wrap rounded-md px-1 -ml-1 py-1 text-left hover:bg-muted/60">
+              <ChevronRight className={"h-4 w-4 shrink-0 text-muted-foreground transition-transform" + (open ? " rotate-90" : "")} />
+              {head}
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap px-1 -ml-1 py-1">{head}</div>
+          )}
           <Button size="icon" variant="ghost" title="Edytuj wagon" onClick={() => setEw({ wagon_number: wagon.wagon_number ?? "", arrival_date: wagon.arrival_date, declared_tons: wagon.declared_tons != null ? String(wagon.declared_tons) : "" })}><Pencil className="h-4 w-4" /></Button>
         </div>
         )}
@@ -673,7 +684,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
           <Button size="icon" variant="ghost" onClick={openWagonDelete}><Trash2 className="h-4 w-4" /></Button>
         </div>
       </div>
-      {open && hauls.length > 0 && (
+      {show && hauls.length > 0 && (
         <Table>
           <TableHeader><TableRow>
             <TableHead>Data</TableHead><TableHead>Auto / kierowca</TableHead><TableHead className="text-right">Tonaż</TableHead>
@@ -696,7 +707,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
           </TableBody>
         </Table>
       )}
-      {open && !closed && (
+      {show && !closed && (
         <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-7 items-end rounded-md bg-muted/50 p-3">
           <div className="space-y-1"><Label className="text-xs">Data</Label><Input type="date" value={h.haul_date} onChange={(e) => setH({ ...h, haul_date: e.target.value })} /></div>
           <div className="space-y-1"><Label className="text-xs">Auto</Label><Select value={h.vehicle || "__none"} onValueChange={(v) => setH({ ...h, vehicle: v === "__none" ? "" : v })}><SelectTrigger><SelectValue placeholder="Wybierz" /></SelectTrigger><SelectContent><SelectItem value="__none">— brak —</SelectItem>{(fleet.data?.vehicles ?? []).map((n) => <SelectItem key={n} value={n}>{n}</SelectItem>)}</SelectContent></Select></div>
@@ -713,8 +724,8 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
           </div>
         </div>
       )}
-      {open && <WagonCosts wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} refresh={refresh} />}
-      {(open || !closed) && <WagonSummary wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} />}
+      {show && <WagonCosts wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} refresh={refresh} />}
+      {show && <WagonSummary wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} />}
 
       <ConfirmDeleteDialog
         open={delW}
