@@ -721,7 +721,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
         </div>
       )}
       {show && <WagonCosts wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} refresh={refresh} />}
-      {show && <WagonSummary wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} />}
+      {(show || closed) && <WagonSummary wagon={wagon} costs={costs} sumT={sumT} haulsCount={hauls.length} plnPerTon={plnPerTon} />}
 
       <ConfirmDeleteDialog
         open={delW}
