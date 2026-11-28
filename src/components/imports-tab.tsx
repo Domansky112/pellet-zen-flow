@@ -525,7 +525,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
 }) {
   const closed = wagon.status === "zamkniety";
   const [open, setOpen] = useState(false);
-  const show = !closed || open;
+  const show = open;
   const [delW, setDelW] = useState(false);
   const [delH, setDelH] = useState<any | null>(null);
   const [revStock, setRevStock] = useState(false);
@@ -664,15 +664,11 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
           </div>
         ) : (
         <div className="flex items-center gap-1 flex-wrap">
-          {closed ? (
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
-              className="flex items-center gap-2 flex-wrap rounded-md px-1 -ml-1 py-1 text-left hover:bg-muted/60">
-              <ChevronRight className={"h-4 w-4 shrink-0 text-muted-foreground transition-transform" + (open ? " rotate-90" : "")} />
-              {head}
-            </button>
-          ) : (
-            <div className="flex items-center gap-2 flex-wrap px-1 -ml-1 py-1">{head}</div>
-          )}
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+            className="flex items-center gap-2 flex-wrap rounded-md px-1 -ml-1 py-1 text-left hover:bg-muted/60">
+            <ChevronRight className={"h-4 w-4 shrink-0 text-muted-foreground transition-transform" + (open ? " rotate-90" : "")} />
+            {head}
+          </button>
           <Button size="icon" variant="ghost" title="Edytuj wagon" onClick={() => setEw({ wagon_number: wagon.wagon_number ?? "", arrival_date: wagon.arrival_date, declared_tons: wagon.declared_tons != null ? String(wagon.declared_tons) : "" })}><Pencil className="h-4 w-4" /></Button>
         </div>
         )}
