@@ -474,10 +474,10 @@ export function ImportsTab() {
               addStock={addStock} refresh={refresh} />
           ))}
           {wagons.data?.length === 0 && <p className="text-sm text-muted-foreground">Brak wagonów.</p>}
-          {closedWagCount > 3 && (
+          {closedWagCount > 0 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-              <Button variant="outline" size="sm" onClick={() => { setWagExpanded((v) => !v); setWagPage(0); }}>
-                {wagExpanded ? "Zwiń do 3 ostatnich" : `Pokaż więcej (${closedWagCount})`}
+              <Button variant="outline" size="sm" aria-expanded={wagExpanded} onClick={() => { setWagExpanded((v) => !v); setWagPage(0); }}>
+                {wagExpanded ? "Ukryj zamknięte wagony" : `Pokaż zamknięte wagony (${closedWagCount})`}
               </Button>
               {wagExpanded && wagPages > 1 && (
                 <div className="flex items-center gap-2">

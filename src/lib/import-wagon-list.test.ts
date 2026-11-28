@@ -6,10 +6,17 @@ const closed = Array.from({ length: 12 }, (_, index) => ({ id: `closed-${index}`
 const open = { id: "open", status: "otwarty" };
 const wagons = [...closed, open];
 
-test("otwarty wagon poza trzema najnowszymi pozostaje widoczny przy zwiniętej liście", () => {
+test("zamknięte wagony są domyślnie ukryte, a otwarte zawsze widoczne", () => {
   const result = getVisibleImportWagons(wagons, false, 0);
-  deepStrictEqual(result.visibleWagons.map((wagon) => wagon.id), ["open", "closed-0", "closed-1", "closed-2"]);
+  deepStrictEqual(result.visibleWagons.map((wagon) => wagon.id), ["open"]);
   strictEqual(result.closedCount, 12);
+});
+
+test("dwa zamknięte wagony pojawiają się dopiero po rozwinięciu listy", () => {
+  const twoClosed = closed.slice(0, 2);
+  strictEqual(getVisibleImportWagons(twoClosed, false, 0).visibleWagons.length, 0);
+  deepStrictEqual(getVisibleImportWagons(twoClosed, true, 0).visibleWagons, twoClosed);
+  strictEqual(getVisibleImportWagons(twoClosed, false, 0).visibleWagons.length, 0);
 });
 
 test("paginacja po 10 dotyczy tylko zamkniętych i zachowuje otwarty wagon na każdej stronie", () => {
