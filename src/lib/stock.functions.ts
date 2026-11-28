@@ -3,10 +3,17 @@ import { z } from "zod";
 import { productEnum, txnEnum } from "@/lib/product-enum";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+async function canSeeStock(context: { supabase: any; userId: string }) {
+  const { data, error } = await context.supabase
+    .from("user_roles").select("role").eq("user_id", context.userId);
+  if (error) return false;
+  return (data ?? []).some((r: { role: string }) => ["admin", "warehouse", "logistyk", "transport"].includes(r.role));
+}
 
 export const listStockBalance = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    if (!(await canSeeStock(context))) return [];
     const { data, error } = await context.supabase
       .from("stock_balance")
       .select("*");
@@ -29,6 +36,7 @@ export const listStockEvents = createServerFn({ method: "GET" })
 export const listStockLots = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
+    if (!(await canSeeStock(context))) return [];
     const { data, error } = await context.supabase
       .from("stock_lots")
       .select("id, product, quantity, remaining_quantity, units, remaining_units, unit_price, vat_rate, supplier, invoice_number, note, created_at")

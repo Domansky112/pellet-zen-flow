@@ -931,7 +931,11 @@ function exportRealizedCsv(items: Lead[]) {
       l.receipt_issued ? "TAK" : "NIE",
     ];
   });
-  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const esc = (v: unknown) => {
+    let t = String(v ?? "");
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
   const csv = [header, ...rows].map((r) => r.map(esc).join(";")).join("\r\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");

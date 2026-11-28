@@ -1,3 +1,5 @@
+import { useServerFn } from "@tanstack/react-start";
+import { createManualBackup } from "@/lib/backup.functions";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -45,11 +47,10 @@ export function BackupsTab() {
     },
   });
 
+  const createBackupFn = useServerFn(createManualBackup);
   const create = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("create_backup", { _kind: "manual" });
-      if (error) throw new Error(error.message);
-      return data as string;
+      return await createBackupFn();
     },
     onSuccess: async (id) => {
       await qc.invalidateQueries({ queryKey: ["backups"] });

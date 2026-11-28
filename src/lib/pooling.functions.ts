@@ -83,7 +83,7 @@ export const geocodePendingLeads = createServerFn({ method: "POST" })
           geo = await geocodeAddress(addr);
           if (geo) break;
         } catch (e) {
-          console.error("[geocode]", lead.id, addr, e);
+          console.error("[geocode] failed for lead", lead.id, e instanceof Error ? e.message : "unknown error");
         }
       }
       if (!geo) {
