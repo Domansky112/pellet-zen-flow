@@ -147,6 +147,12 @@ export function ImportsTab() {
   const payPages = Math.max(1, Math.ceil(allPays.length / payPageSize));
   const curPayPage = Math.min(payPage, payPages - 1);
   const visiblePays = payExpanded ? allPays.slice(curPayPage * 10, curPayPage * 10 + 10) : allPays.slice(0, 3);
+  const [wagExpanded, setWagExpanded] = useState(false);
+  const [wagPage, setWagPage] = useState(0);
+  const allWags = wagons.data ?? [];
+  const wagPages = Math.max(1, Math.ceil(allWags.length / (wagExpanded ? 10 : 3)));
+  const curWagPage = Math.min(wagPage, wagPages - 1);
+  const visibleWags = wagExpanded ? allWags.slice(curWagPage * 10, curWagPage * 10 + 10) : allWags.slice(0, 3);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
   const resetPayForm = () => { setPay({ ...emptyPay, supplier_id: pay.supplier_id, currency: pay.currency }); setPayFile(null); setPayFile2(null); setEditPay(null); };
   const startEditPay = (p: any) => {
@@ -456,7 +462,7 @@ export function ImportsTab() {
             <div className="space-y-1"><Label>Tony wg dokumentów</Label><Input inputMode="decimal" value={wag.declared_tons} onChange={(e) => setWag({ ...wag, declared_tons: e.target.value })} /></div>
             <Button onClick={() => addWag.mutate()} disabled={addWag.isPending}><Plus className="h-4 w-4 mr-1" />Dodaj wagon</Button>
           </div>
-          {(wagons.data ?? []).map((w) => (
+          {visibleWags.map((w) => (
             <WagonCard key={w.id} wagon={w} supplierName={supName(w.supplier_id)}
               hauls={(hauls.data ?? []).filter((h) => h.wagon_id === w.id)}
               plnPerTon={balances.find((b) => b.s.id === w.supplier_id)?.plnPerTon ?? 0}
@@ -468,6 +474,20 @@ export function ImportsTab() {
               addStock={addStock} refresh={refresh} />
           ))}
           {wagons.data?.length === 0 && <p className="text-sm text-muted-foreground">Brak wagonów.</p>}
+          {allWags.length > 3 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <Button variant="outline" size="sm" onClick={() => { setWagExpanded((v) => !v); setWagPage(0); }}>
+                {wagExpanded ? "Zwiń do 3 ostatnich" : `Pokaż więcej (${allWags.length})`}
+              </Button>
+              {wagExpanded && wagPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={curWagPage === 0} onClick={() => setWagPage(curWagPage - 1)}>‹ Poprzednia</Button>
+                  <span>Strona {curWagPage + 1} z {wagPages}</span>
+                  <Button variant="outline" size="sm" disabled={curWagPage >= wagPages - 1} onClick={() => setWagPage(curWagPage + 1)}>Następna ›</Button>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
