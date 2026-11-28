@@ -79,6 +79,10 @@ export const Route = createFileRoute("/_authenticated/ustawienia")({
     meta: [
       { title: "Ustawienia — Słoneczny Pellet OS" },
       { name: "description", content: "Administracja: flota, kierowcy, użytkownicy, słowniki, konfiguracja." },
+      { property: "og:title", content: "Ustawienia — Słoneczny Pellet OS" },
+      { property: "og:description", content: "Administracja: flota, kierowcy, użytkownicy, słowniki, konfiguracja." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: UstawieniaPage,

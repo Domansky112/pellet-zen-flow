@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { addStockEvent, deleteStockEvent } from "@/lib/stock.functions";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { estimateInboundFuelCost } from "@/lib/pickup.functions";
+import { getVisibleImportWagons } from "@/lib/import-wagon-list";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -150,9 +151,8 @@ export function ImportsTab() {
   const [wagExpanded, setWagExpanded] = useState(false);
   const [wagPage, setWagPage] = useState(0);
   const allWags = wagons.data ?? [];
-  const wagPages = Math.max(1, Math.ceil(allWags.length / (wagExpanded ? 10 : 3)));
-  const curWagPage = Math.min(wagPage, wagPages - 1);
-  const visibleWags = wagExpanded ? allWags.slice(curWagPage * 10, curWagPage * 10 + 10) : allWags.slice(0, 3);
+  const { visibleWagons: visibleWags, closedCount: closedWagCount, pages: wagPages, currentPage: curWagPage } =
+    getVisibleImportWagons(allWags, wagExpanded, wagPage);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
   const resetPayForm = () => { setPay({ ...emptyPay, supplier_id: pay.supplier_id, currency: pay.currency }); setPayFile(null); setPayFile2(null); setEditPay(null); };
   const startEditPay = (p: any) => {
@@ -474,10 +474,10 @@ export function ImportsTab() {
               addStock={addStock} refresh={refresh} />
           ))}
           {wagons.data?.length === 0 && <p className="text-sm text-muted-foreground">Brak wagonów.</p>}
-          {allWags.length > 3 && (
+          {closedWagCount > 3 && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
               <Button variant="outline" size="sm" onClick={() => { setWagExpanded((v) => !v); setWagPage(0); }}>
-                {wagExpanded ? "Zwiń do 3 ostatnich" : `Pokaż więcej (${allWags.length})`}
+                {wagExpanded ? "Zwiń do 3 ostatnich" : `Pokaż więcej (${closedWagCount})`}
               </Button>
               {wagExpanded && wagPages > 1 && (
                 <div className="flex items-center gap-2">
