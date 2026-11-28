@@ -64,6 +64,13 @@
       "when": 1794515091908,
       "tag": "0008_import_wagon_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795873769201,
+      "tag": "0009_migration",
+      "breakpoints": true
     }
   ]
 }
