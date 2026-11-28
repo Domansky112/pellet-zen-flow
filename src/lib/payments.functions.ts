@@ -89,7 +89,10 @@ export const updateLeadPayment = createServerFn({ method: "POST" })
     if (data.receipt_number !== undefined) patch.receipt_number = data.receipt_number;
     if (data.payment_amount_gross !== undefined) patch.payment_amount_gross = data.payment_amount_gross;
 
-    const { error } = await context.supabase.from("leads").update(patch as any).eq("id", data.leadId);
+    if (!prev) throw new Error("Lead nie istnieje lub brak dostępu.");
+    // Kwota płatności jest chroniona w bazie — po sprawdzeniu roli i dostępu zapisujemy po stronie serwera.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.from("leads").update(patch as any).eq("id", data.leadId);
     if (error) throw new Error(`Payment sync failed for Lead ${data.leadId.slice(0, 8)}: ${error.message}`);
 
     // Wykryj usunięcie / wyzerowanie płatności → osobna akcja w dzienniku

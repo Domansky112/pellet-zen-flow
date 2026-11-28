@@ -78,6 +78,13 @@
       "when": 1795874365638,
       "tag": "0010_create_backup_server_only",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795881114973,
+      "tag": "0011_guard_lead_finance_columns",
+      "breakpoints": true
     }
   ]
 }

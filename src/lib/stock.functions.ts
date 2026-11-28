@@ -322,7 +322,8 @@ export const deleteStockEvent = createServerFn({ method: "POST" })
       }, 0);
       const hasWydanie = (evs ?? []).some((e: any) => e.txn_type === "wydanie");
       const newStatus = hasWydanie ? "wydany" : net > 0 ? "zarezerwowany" : "zwolniony";
-      await context.supabase
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await (newStatus === "wydany" ? supabaseAdmin : context.supabase)
         .from("leads")
         .update({ reservation_status: newStatus })
         .eq("id", ev.lead_id);
