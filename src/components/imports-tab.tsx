@@ -140,6 +140,13 @@ export function ImportsTab() {
   const [payFile2, setPayFile2] = useState<File | null>(null);
   const [editPay, setEditPay] = useState<any | null>(null);
   const [delPay, setDelPay] = useState<any | null>(null);
+  const [payExpanded, setPayExpanded] = useState(false);
+  const [payPage, setPayPage] = useState(0);
+  const allPays = payments.data ?? [];
+  const payPageSize = payExpanded ? 10 : 3;
+  const payPages = Math.max(1, Math.ceil(allPays.length / payPageSize));
+  const curPayPage = Math.min(payPage, payPages - 1);
+  const visiblePays = payExpanded ? allPays.slice(curPayPage * 10, curPayPage * 10 + 10) : allPays.slice(0, 3);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
   const resetPayForm = () => { setPay({ ...emptyPay, supplier_id: pay.supplier_id, currency: pay.currency }); setPayFile(null); setPayFile2(null); setEditPay(null); };
   const startEditPay = (p: any) => {
@@ -391,7 +398,7 @@ export function ImportsTab() {
               <TableHead className="text-right">Tony</TableHead><TableHead className="text-right">Za tonę</TableHead><TableHead>Tytuł</TableHead><TableHead />
             </TableRow></TableHeader>
             <TableBody>
-              {(payments.data ?? []).map((p) => (
+              {visiblePays.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>{p.paid_at}</TableCell>
                   <TableCell>{supName(p.supplier_id)}</TableCell>
@@ -412,6 +419,20 @@ export function ImportsTab() {
               {payments.data?.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">Brak przelewów</TableCell></TableRow>}
             </TableBody>
           </Table>
+          {allPays.length > 3 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+              <Button variant="outline" size="sm" onClick={() => { setPayExpanded((v) => !v); setPayPage(0); }}>
+                {payExpanded ? "Zwiń do 3 ostatnich" : `Pokaż więcej (${allPays.length})`}
+              </Button>
+              {payExpanded && payPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" disabled={curPayPage === 0} onClick={() => setPayPage(curPayPage - 1)}>‹ Poprzednia</Button>
+                  <span>Strona {curPayPage + 1} z {payPages}</span>
+                  <Button variant="outline" size="sm" disabled={curPayPage >= payPages - 1} onClick={() => setPayPage(curPayPage + 1)}>Następna ›</Button>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
