@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Handshake, Plus, Pencil, Trash2, Wallet, Receipt } from "lucide-react";
+import { Handshake, Plus, Pencil, Trash2, Wallet, Receipt, Paperclip } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,72 @@ import {
 const zl = (n: number) =>
   new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" }).format(Number(n ?? 0));
 const today = () => new Date().toISOString().slice(0, 10);
+
+
+const MAX_COMMISSION_FILES = 3;
+async function openCommissionFile(path: string) {
+  const { data, error } = await supabase.storage.from("import-docs").createSignedUrl(path, 300);
+  if (error || !data) return toast.error("Nie udało się otworzyć pliku");
+  window.open(data.signedUrl, "_blank");
+}
+async function attachCommissionFile(id: string, current: string[], file: File) {
+  const path = `afiliacje/${id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
+  const up = await supabase.storage.from("import-docs").upload(path, file);
+  if (up.error) throw up.error;
+  const { error } = await supabase
+    .from("affiliate_commissions")
+    .update({ file_paths: [...current, path].slice(0, MAX_COMMISSION_FILES) } as any)
+    .eq("id", id);
+  if (error) throw error;
+}
+
+function CommissionFiles({ id, paths, onDone }: { id: string; paths: string[]; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="flex items-center gap-1">
+      {Array.from({ length: MAX_COMMISSION_FILES }, (_, i) => {
+        const p = paths[i];
+        if (p)
+          return (
+            <Button key={i} size="icon" variant="ghost" className="h-8 w-8" title={`Plik ${i + 1} — otwórz`} onClick={() => openCommissionFile(p)}>
+              <Paperclip className="h-4 w-4 text-primary" />
+            </Button>
+          );
+        if (i !== paths.length) return <span key={i} className="inline-block h-8 w-8" />;
+        return (
+          <label
+            key={i}
+            title={`Plik ${i + 1} — dodaj`}
+            className={"inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-dashed text-muted-foreground hover:bg-accent hover:text-foreground" + (busy ? " pointer-events-none opacity-50" : "")}
+          >
+            <Paperclip className="h-4 w-4" />
+            <input
+              type="file"
+              accept=".pdf,image/*"
+              aria-label={`Dodaj plik ${i + 1}`}
+              className="sr-only"
+              onChange={async (e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (!f) return;
+                setBusy(true);
+                try {
+                  await attachCommissionFile(id, paths, f);
+                  toast.success("Dodano plik");
+                  onDone();
+                } catch (err: any) {
+                  toast.error(err?.message ?? "Nie udało się dodać pliku");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </label>
+        );
+      })}
+    </div>
+  );
+}
 
 export function AffiliatesTab() {
   const qc = useQueryClient();
@@ -511,6 +578,7 @@ function CommissionsDialog({
                 <TableHead>Lead</TableHead>
                 <TableHead>Data</TableHead>
                 <TableHead className="text-right">Kwota</TableHead>
+                <TableHead>Pliki</TableHead>
                 <TableHead className="text-right">Status</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -518,7 +586,7 @@ function CommissionsDialog({
             <TableBody>
               {commissions.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-sm text-muted-foreground">
+                  <TableCell colSpan={8} className="text-sm text-muted-foreground">
                     Brak pozycji.
                   </TableCell>
                 </TableRow>
@@ -550,6 +618,9 @@ function CommissionsDialog({
                     </TableCell>
                     <TableCell className="text-xs">{c.commission_date}</TableCell>
                     <TableCell className="text-right">{zl(Number(c.amount))}</TableCell>
+                    <TableCell>
+                      <CommissionFiles id={c.id} paths={c.file_paths ?? []} onDone={refresh} />
+                    </TableCell>
                     <TableCell className="text-right">
                       <Badge variant={isPending ? "outline" : "secondary"}>
                         {isPending ? "nierozliczona" : "wypłacona"}

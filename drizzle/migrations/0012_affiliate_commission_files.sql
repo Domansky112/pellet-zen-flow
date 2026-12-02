@@ -1,0 +1,1 @@
+ALTER TABLE public.affiliate_commissions ADD COLUMN IF NOT EXISTS file_paths text[] NOT NULL DEFAULT '{}';

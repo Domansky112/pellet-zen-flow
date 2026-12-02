@@ -85,6 +85,13 @@
       "when": 1795881114973,
       "tag": "0011_guard_lead_finance_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796213594004,
+      "tag": "0012_affiliate_commission_files",
+      "breakpoints": true
     }
   ]
 }
