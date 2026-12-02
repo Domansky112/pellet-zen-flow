@@ -1,3 +1,4 @@
+import { excludePayrollLinkedExpenses } from "./payroll-dedup";
 /**
  * Agregacja danych do raportu finansowo-operacyjnego PDF.
  * Logika czysto serwerowa — wołana z src/lib/report.functions.ts
@@ -155,7 +156,16 @@ export async function buildFinancialReport(supabase: AnyClient, opts: ReportOpti
   // ── KOSZTY DODATKOWE ──
   const isCapex = (e: any) => e.category === "zakup_srodka_trwalego";
   const isAffiliatePayout = (e: any) => settlementExpenseIds.has(e.id);
-  const opEx = (expenses ?? []).filter((e: any) => !isCapex(e) && !isAffiliatePayout(e));
+  // Wypłaty z kalendarza pracowników są już w wynagrodzeniach — nie licz ich drugi raz w kosztach.
+  const { data: wlLinked } = await supabase
+    .from("employee_work_logs")
+    .select("expense_id")
+    .not("expense_id", "is", null)
+    .limit(10000);
+  const opEx: any[] = excludePayrollLinkedExpenses(
+    (expenses ?? []).filter((e: any) => !isCapex(e) && !isAffiliatePayout(e)),
+    (wlLinked ?? []).map((r: any) => r.expense_id as string),
+  );
   const manualCosts = opEx.reduce((s: number, e: any) => s + Number(e.amount ?? 0), 0);
   const capexCosts = (expenses ?? [])
     .filter(isCapex)

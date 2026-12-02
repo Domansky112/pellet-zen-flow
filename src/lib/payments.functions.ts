@@ -1,3 +1,4 @@
+import { excludePayrollLinkedExpenses } from "./payroll-dedup";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
@@ -356,7 +357,16 @@ export const getFinancialSummary = createServerFn({ method: "GET" })
     // ich wartość ujmujemy w majątku (środki trwałe), nie w kosztach/zysku okresu.
     const isCapex = (e: any) => e.category === "zakup_srodka_trwalego";
     const isAffiliatePayout = (e: any) => settlementExpenseIds.has(e.id);
-    const opEx = (expenses ?? []).filter((e: any) => !isCapex(e) && !isAffiliatePayout(e));
+    // Wypłaty z kalendarza pracowników są już w wynagrodzeniach — nie licz ich drugi raz w kosztach.
+    const { data: wlLinked } = await context.supabase
+      .from("employee_work_logs")
+      .select("expense_id")
+      .not("expense_id", "is", null)
+      .limit(10000);
+    const opEx: any[] = excludePayrollLinkedExpenses(
+      (expenses ?? []).filter((e: any) => !isCapex(e) && !isAffiliatePayout(e)),
+      (wlLinked ?? []).map((r: any) => r.expense_id as string),
+    );
     const manualCosts = opEx.reduce((s: number, e: any) => s + Number(e.amount ?? 0), 0);
     const capexCosts = (expenses ?? []).filter(isCapex).reduce((s: number, e: any) => s + Number(e.amount ?? 0), 0);
     // Koszty dodatkowe netto — każdy koszt przeliczany indywidualnie wg własnej stawki VAT (0 / 8 / 23%).
