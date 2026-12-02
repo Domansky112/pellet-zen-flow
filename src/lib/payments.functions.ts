@@ -415,7 +415,23 @@ export const getFinancialSummary = createServerFn({ method: "GET" })
     const cogsNet = cogs; // ceny zakupu są netto
 
 
-    const totalCosts = manualCosts + cogs + transportCosts + affiliateCosts;
+    // ── WYNAGRODZENIA PRACOWNIKÓW (tak jak w raporcie PDF: wypłacone + niewypłacone, bez VAT) ──
+    let wlQ = context.supabase
+      .from("employee_work_logs")
+      .select("amount, status")
+      .limit(5000);
+    if (data.from) wlQ = wlQ.gte("work_date", data.from);
+    if (data.to) wlQ = wlQ.lte("work_date", data.to);
+    const { data: wl } = await wlQ;
+    let payrollPaid = 0, payrollUnpaid = 0;
+    for (const r of (wl ?? []) as any[]) {
+      const amt = Number(r.amount ?? 0);
+      if (amt <= 0) continue;
+      if (r.status === "wyplacone") payrollPaid += amt; else payrollUnpaid += amt;
+    }
+    const payrollCosts = payrollPaid + payrollUnpaid;
+
+    const totalCosts = manualCosts + cogs + transportCosts + affiliateCosts + payrollCosts;
     const avgPricePerTon = tonsTotal > 0 ? income / tonsTotal : 0;
     const avgPricePaleta = tonsPaleta > 0 ? incomePaleta / tonsPaleta : 0;
     const avgPriceBigbag = tonsBigbag > 0 ? incomeBigbag / tonsBigbag : 0;
@@ -428,8 +444,8 @@ export const getFinancialSummary = createServerFn({ method: "GET" })
     const incomeNet = income - vatTotal;
     // Prowizje afiliacyjne traktujemy bez VAT (0%) — kwota netto = kwota brutto.
     const affiliateCostsNet = affiliateCosts;
-    const totalCostsNet = cogsNet + manualCostsNet + transportCostsNet + affiliateCostsNet;
-    const netProfit = incomeNet - transportCostsNet - cogsNet - manualCostsNet - affiliateCostsNet;
+    const totalCostsNet = cogsNet + manualCostsNet + transportCostsNet + affiliateCostsNet + payrollCosts;
+    const netProfit = incomeNet - totalCostsNet;
 
     return {
       income, cash, transfer, pending,
@@ -439,6 +455,7 @@ export const getFinancialSummary = createServerFn({ method: "GET" })
       affiliateCosts,
       affiliateCostsNet,
       affiliateCostsPending,
+      payrollCosts, payrollPaid, payrollUnpaid,
       affiliateCommissions: affRows ?? [],
       capexCosts,
       cogs,
