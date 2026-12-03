@@ -8,6 +8,7 @@ import { addStockEvent, deleteStockEvent } from "@/lib/stock.functions";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { estimateInboundFuelCost } from "@/lib/pickup.functions";
 import { getVisibleImportWagons } from "@/lib/import-wagon-list";
+import { getImportHaulsToStockOnClose } from "@/lib/import-wagon-close";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -268,33 +269,28 @@ export function ImportsTab() {
     onError: (e: any) => toast.error(e.message),
   });
   const toggleWag = useMutation({
-    mutationFn: async ({ w, perTon }: { w: any; perTon: number }) => {
+    mutationFn: async ({ w }: { w: any }) => {
       const close = w.status !== "zamkniety";
-      const { error } = await (supabase as any).from("import_wagons").update({ status: close ? "zamkniety" : "otwarty", closed_at: close ? new Date().toISOString() : null }).eq("id", w.id);
+      if (!close) {
+        const { error } = await (supabase as any).from("import_wagons").update({ status: "otwarty", closed_at: null }).eq("id", w.id);
+        if (error) throw error;
+        return { close, result: null };
+      }
+
+      // Jedna transakcja: pełne przyjęcie wszystkich brakujących kursów i wycena FIFO.
+      const { data, error } = await (supabase as any).rpc("close_import_wagon", { _wagon_id: w.id });
       if (error) throw error;
-      if (close) {
-        // PZ dla kursów oznaczonych do księgowania — z ceną po wszystkich kosztach wagonu
-        const pending = (hauls.data ?? []).filter((h: any) => h.wagon_id === w.id && h.post_to_stock && !h.stock_event_id);
-        for (const h of pending) {
-          const ev = await addStock({ data: {
-            product: "pellet_bigbag", txn_type: "przyjecie", quantity: Number(h.tons), units: Number(h.units),
-            reference: `Wagon ${w.wagon_number}`, supplier: supName(w.supplier_id),
-            unit_price: perTon > 0 ? Math.round(perTon * 100) / 100 : null, vat_rate: 0,
-            note: `Import — wagon ${w.wagon_number}${h.vehicle ? `, ${h.vehicle}` : ""}`,
-          } });
-          if (ev?.id) {
-            const { error: e3 } = await (supabase as any).from("import_hauls").update({ stock_event_id: ev.id }).eq("id", h.id);
-            if (e3) throw e3;
-          }
-        }
-      }
-      if (close && perTon > 0) {
-        const { error: e2 } = await (supabase as any).rpc("apply_import_wagon_cost", { _wagon_id: w.id, _cost_per_ton: perTon });
-        if (e2) throw e2;
-      }
-      return { close, perTon };
+      return { close, result: data };
     },
-    onSuccess: (r) => { refresh(); if (r.close && r.perTon > 0) toast.success(`Wagon zamknięty — koszt ${money(r.perTon, "zł")}/t naliczony do FIFO, przyjęcia zaksięgowane po tej cenie`); },
+    onSuccess: (r) => {
+      refresh();
+      stockRollup();
+      if (r.close && r.result) {
+        toast.success(`Wagon zamknięty — ${t2(Number(r.result.tons))} (${bb(Number(r.result.units))}) na magazynie po ${money(Number(r.result.cost_per_ton), "zł")}/t`);
+      } else if (!r.close) {
+        toast.success("Wagon otwarty do korekty");
+      }
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -468,7 +464,7 @@ export function ImportsTab() {
               plnPerTon={balances.find((b) => b.s.id === w.supplier_id)?.plnPerTon ?? 0}
               leftTons={supLeft(w.supplier_id)}
               costs={(wcosts.data ?? []).filter((c) => c.wagon_id === w.id)}
-              onToggle={(perTon: number) => toggleWag.mutate({ w, perTon })}
+              onToggle={() => toggleWag.mutate({ w })}
               onDelete={(reverseStock: boolean) => removeWagon(w, reverseStock)}
               onDeleteHaul={(h: any, reverseStock: boolean) => removeHaul(w, h, reverseStock)}
               addStock={addStock} refresh={refresh} />
@@ -520,7 +516,7 @@ export function ImportsTab() {
 
 function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onToggle, onDelete, onDeleteHaul, addStock, refresh }: {
   wagon: any; supplierName: string; hauls: any[]; costs: any[]; plnPerTon: number; leftTons: number;
-  onToggle: (perTon: number) => void; onDelete: (reverseStock: boolean) => void; onDeleteHaul: (haul: any, reverseStock: boolean) => void;
+  onToggle: () => void; onDelete: (reverseStock: boolean) => void; onDeleteHaul: (haul: any, reverseStock: boolean) => void;
   addStock: any; refresh: () => void;
 }) {
   const closed = wagon.status === "zamkniety";
@@ -569,10 +565,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
   const cancelEdit = () => { setEditing(null); setH(empty); setFile(null); };
   const sumT = hauls.reduce((a, x) => a + Number(x.tons), 0);
   const sumU = hauls.reduce((a, x) => a + Number(x.units), 0);
-  const realPerTon = sumT > 0
-    ? (plnPerTon * sumT + costs.reduce((a, x) => a + Number(x.amount) * (x.currency === "PLN" ? 1 : Number(x.exchange_rate ?? 0)), 0)
-       + (Number(wagon.fuel_cost_per_haul ?? 0) || 0) * hauls.length) / sumT
-    : 0;
+  const pendingStockCount = getImportHaulsToStockOnClose(hauls).length;
 
   // Ile przyjęć na magazyn (i wydań FIFO z tych partii) zależy od wskazanych zdarzeń
   const stockImpact = async (eventIds: string[]) => {
@@ -674,7 +667,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
         )}
         <div className="flex items-center gap-2 text-sm">
           <span>Zwiezione: <b>{t2(sumT)} ({bb(sumU)})</b>{wagon.declared_tons ? ` z ${t2(Number(wagon.declared_tons))}` : ""}</span>
-          <Button size="sm" variant={closed ? "outline" : "default"} onClick={() => onToggle(realPerTon)}>
+          <Button size="sm" variant={closed ? "outline" : "default"} title={closed ? "Otwórz wagon do korekty" : `Przyjmie wszystkie niezaksięgowane kursy: ${pendingStockCount}`} onClick={() => onToggle()}>
             {closed ? <><LockOpen className="h-4 w-4 mr-1" />Otwórz do korekty</> : <><Lock className="h-4 w-4 mr-1" />Zamknij wagon</>}
           </Button>
           <Button size="icon" variant="ghost" onClick={openWagonDelete}><Trash2 className="h-4 w-4" /></Button>

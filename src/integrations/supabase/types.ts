@@ -2323,6 +2323,7 @@ export type Database = {
         Args: { _lead_id: string; _reason?: string }
         Returns: undefined
       }
+      close_import_wagon: { Args: { _wagon_id: string }; Returns: Json }
       create_backup: { Args: { _kind?: string }; Returns: string }
       fulfill_lead_stock: { Args: { _lead_id: string }; Returns: Json }
       has_role: {
