@@ -1,6 +1,6 @@
 /**
  * Opis pochodzenia partii FIFO: dla przyjęć z importu pokazujemy
- * dostawcę, numer wagonu i datę wagonu; dla pozostałych — dostawcę i fakturę.
+ * dostawcę, numer wagonu i datę kursu do Małaszewicz; dla pozostałych — dostawcę i fakturę.
  */
 
 const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
@@ -17,7 +17,7 @@ export function formatWagonDate(value: string): string {
 export type LotOriginInput = {
   supplier?: string | null;
   invoice_number?: string | null;
-  wagon?: { wagon_number?: string | null; arrival_date?: string | null } | null;
+  wagon?: { wagon_number?: string | null; haul_date?: string | null } | null;
 };
 
 export function formatLotOrigin(lot: LotOriginInput): string {
@@ -28,7 +28,7 @@ export function formatLotOrigin(lot: LotOriginInput): string {
     const parts = [
       supplier,
       (wagon.wagon_number ?? "").trim(),
-      wagon.arrival_date ? formatWagonDate(String(wagon.arrival_date)) : "",
+      wagon.haul_date ? formatWagonDate(String(wagon.haul_date)) : "",
     ].filter(Boolean);
     if (parts.length > 0) return parts.join(" | ");
   }

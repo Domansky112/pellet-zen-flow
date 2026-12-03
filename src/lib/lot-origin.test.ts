@@ -2,12 +2,12 @@ import { test } from "node:test";
 import { strictEqual } from "node:assert";
 import { formatLotOrigin, formatWagonDate } from "./lot-origin";
 
-test("partia z wagonu pokazuje dostawcę, numer wagonu i datę wagonu", () => {
+test("partia z wagonu pokazuje dostawcę, numer wagonu i datę kursu", () => {
   strictEqual(
     formatLotOrigin({
       supplier: "Dima",
       invoice_number: null,
-      wagon: { wagon_number: "29058641", arrival_date: "2026-11-25" },
+      wagon: { wagon_number: "29058641", haul_date: "2026-11-25" },
     }),
     "Dima | 29058641 | 25 lis 2026",
   );

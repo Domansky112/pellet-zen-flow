@@ -2344,6 +2344,13 @@ export type Database = {
           wagon_number: string
         }[]
       }
+      get_lot_haul_dates: {
+        Args: { _event_ids: string[] }
+        Returns: {
+          haul_date: string
+          stock_event_id: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

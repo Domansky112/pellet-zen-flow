@@ -39,7 +39,7 @@ export const listStockLots = createServerFn({ method: "GET" })
     if (!(await canSeeStock(context))) return [];
     const { data, error } = await context.supabase
       .from("stock_lots")
-      .select("id, product, quantity, remaining_quantity, units, remaining_units, unit_price, vat_rate, supplier, invoice_number, note, created_at, import_wagon_id")
+      .select("id, product, quantity, remaining_quantity, units, remaining_units, unit_price, vat_rate, supplier, invoice_number, note, created_at, import_wagon_id, stock_event_id")
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -56,10 +56,21 @@ export const listStockLots = createServerFn({ method: "GET" })
       }
     }
 
-    return (data ?? []).map((l: any) => ({
-      ...l,
-      wagon: l.import_wagon_id ? briefs.get(l.import_wagon_id) ?? null : null,
-    }));
+    // Data kursu do Małaszewicz, z którego powstała partia.
+    const eventIds = (data ?? []).filter((l: any) => l.import_wagon_id && l.stock_event_id).map((l: any) => l.stock_event_id);
+    const haulDates = new Map<string, string>();
+    if (eventIds.length > 0) {
+      const { data: rows } = await context.supabase.rpc("get_lot_haul_dates", { _event_ids: eventIds });
+      for (const row of (rows ?? []) as any[]) haulDates.set(row.stock_event_id, row.haul_date);
+    }
+
+    return (data ?? []).map((l: any) => {
+      const b = l.import_wagon_id ? briefs.get(l.import_wagon_id) : undefined;
+      return {
+        ...l,
+        wagon: b ? { wagon_number: b.wagon_number, haul_date: haulDates.get(l.stock_event_id) ?? null } : null,
+      };
+    });
   });
 
 
