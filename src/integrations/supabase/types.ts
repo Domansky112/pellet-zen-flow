@@ -1725,6 +1725,7 @@ export type Database = {
           fuel_cost: number | null
           fuel_expense_id: string | null
           id: string
+          import_wagon_id: string | null
           invoice_number: string | null
           note: string | null
           pickup_location_id: string | null
@@ -1747,6 +1748,7 @@ export type Database = {
           fuel_cost?: number | null
           fuel_expense_id?: string | null
           id?: string
+          import_wagon_id?: string | null
           invoice_number?: string | null
           note?: string | null
           pickup_location_id?: string | null
@@ -1768,6 +1770,7 @@ export type Database = {
           fuel_cost?: number | null
           fuel_expense_id?: string | null
           id?: string
+          import_wagon_id?: string | null
           invoice_number?: string | null
           note?: string | null
           pickup_location_id?: string | null
@@ -1789,6 +1792,13 @@ export type Database = {
             columns: ["fuel_expense_id"]
             isOneToOne: false
             referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_lots_import_wagon_id_fkey"
+            columns: ["import_wagon_id"]
+            isOneToOne: false
+            referencedRelation: "import_wagons"
             referencedColumns: ["id"]
           },
           {
@@ -2326,6 +2336,14 @@ export type Database = {
       close_import_wagon: { Args: { _wagon_id: string }; Returns: Json }
       create_backup: { Args: { _kind?: string }; Returns: string }
       fulfill_lead_stock: { Args: { _lead_id: string }; Returns: Json }
+      get_import_wagon_briefs: {
+        Args: { _ids: string[] }
+        Returns: {
+          arrival_date: string
+          id: string
+          wagon_number: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

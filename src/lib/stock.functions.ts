@@ -39,11 +39,27 @@ export const listStockLots = createServerFn({ method: "GET" })
     if (!(await canSeeStock(context))) return [];
     const { data, error } = await context.supabase
       .from("stock_lots")
-      .select("id, product, quantity, remaining_quantity, units, remaining_units, unit_price, vat_rate, supplier, invoice_number, note, created_at")
+      .select("id, product, quantity, remaining_quantity, units, remaining_units, unit_price, vat_rate, supplier, invoice_number, note, created_at, import_wagon_id")
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    return data ?? [];
+
+    // Numery i daty wagonów, z których przyjęto partie (dostępne dla ról magazynowych).
+    const wagonIds = Array.from(
+      new Set((data ?? []).map((l: any) => l.import_wagon_id).filter(Boolean)),
+    ) as string[];
+    const briefs = new Map<string, { wagon_number: string; arrival_date: string }>();
+    if (wagonIds.length > 0) {
+      const { data: rows } = await context.supabase.rpc("get_import_wagon_briefs", { _ids: wagonIds });
+      for (const row of (rows ?? []) as any[]) {
+        briefs.set(row.id, { wagon_number: row.wagon_number, arrival_date: row.arrival_date });
+      }
+    }
+
+    return (data ?? []).map((l: any) => ({
+      ...l,
+      wagon: l.import_wagon_id ? briefs.get(l.import_wagon_id) ?? null : null,
+    }));
   });
 
 
@@ -69,6 +85,8 @@ export const addStockEvent = createServerFn({ method: "POST" })
       pickup_location_id: z.string().uuid().optional().nullable(),
       transport_km: z.number().min(0).max(10000).optional().nullable(),
       fuel_cost: z.number().min(0).max(1000000).optional().nullable(),
+      /** Wagon importowy, z którego pochodzi przyjęcie. */
+      import_wagon_id: z.string().uuid().optional().nullable(),
     }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -139,6 +157,7 @@ export const addStockEvent = createServerFn({ method: "POST" })
         transport_km: data.transport_km ?? null,
         fuel_cost: fuelCost > 0 ? fuelCost : null,
         fuel_expense_id: fuelExpenseId,
+        import_wagon_id: data.import_wagon_id ?? null,
       } as any);
       if (le) throw new Error(le.message);
     }

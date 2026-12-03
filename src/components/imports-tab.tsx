@@ -611,6 +611,7 @@ function WagonCard({ wagon, supplierName, hauls, costs, plnPerTon, leftTons, onT
         const ev = await addStock({ data: {
           product: "pellet_bigbag", txn_type: "przyjecie", quantity: tons, units,
           reference: `Wagon ${wagon.wagon_number}`, supplier: supplierName,
+          import_wagon_id: wagon.id,
           unit_price: plnPerTon > 0 ? Math.round(plnPerTon * 100) / 100 : null, vat_rate: 0,
           note: `Import — wagon ${wagon.wagon_number}${h.vehicle ? `, ${h.vehicle}` : ""}`,
         } });

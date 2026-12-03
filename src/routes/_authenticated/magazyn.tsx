@@ -27,6 +27,7 @@ import {
   getDefaultPurchasePrice,
 } from "@/lib/stock.functions";
 import { listPickupLocations, estimateInboundFuelCost } from "@/lib/pickup.functions";
+import { formatLotOrigin } from "@/lib/lot-origin";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow, format } from "date-fns";
 import { pl } from "date-fns/locale";
@@ -817,7 +818,7 @@ function LotsCard() {
                   <TableCell className="text-right">{money(Number(l.unit_price))} <span className="text-xs text-muted-foreground">({Number(l.vat_rate)}%)</span></TableCell>
                   <TableCell className="text-right font-medium">{money(remaining * Number(l.unit_price))}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {[l.supplier, l.invoice_number].filter(Boolean).join(" · ") || "—"}
+                    {formatLotOrigin(l) || "—"}
                   </TableCell>
                   <TableCell>
                     <Badge variant={active ? "default" : "outline"}>{active ? "Aktywna" : "Wyczerpana"}</Badge>
