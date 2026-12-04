@@ -71,6 +71,8 @@ import { listPickupLocations, upsertPickupLocation, deletePickupLocation } from 
 
 const settingsSearchSchema = z.object({
   section: z.enum(["fleet", "users", "products", "warehouses", "carriers", "config", "templates", "statuses", "assets", "employees", "affiliates", "pickups", "backups", "corrections", "imports"]).optional(),
+  impFrom: z.string().optional(),
+  impTo: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/ustawienia")({

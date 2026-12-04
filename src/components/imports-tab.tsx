@@ -9,6 +9,9 @@ import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { estimateInboundFuelCost } from "@/lib/pickup.functions";
 import { getVisibleImportWagons } from "@/lib/import-wagon-list";
 import { getImportHaulsToStockOnClose } from "@/lib/import-wagon-close";
+import { computeImportSummary, importSummaryCsv, inRange, monthRange } from "@/lib/import-period-summary";
+import { uploadImportMonthToDrive } from "@/lib/import-drive.functions";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -151,7 +154,14 @@ export function ImportsTab() {
   const visiblePays = payExpanded ? allPays.slice(curPayPage * 10, curPayPage * 10 + 10) : allPays.slice(0, 3);
   const [wagExpanded, setWagExpanded] = useState(false);
   const [wagPage, setWagPage] = useState(0);
-  const allWags = wagons.data ?? [];
+  const search = useSearch({ strict: false }) as { impFrom?: string; impTo?: string };
+  const navigate = useNavigate();
+  const curMonth = new Date().toISOString().slice(0, 7);
+  const impFrom = search.impFrom ?? monthRange(curMonth).from;
+  const impTo = search.impTo ?? monthRange(curMonth).to;
+  const setRange = (from: string, to: string) =>
+    navigate({ to: "/ustawienia", search: (prev: any) => ({ ...prev, impFrom: from, impTo: to }), replace: true });
+  const allWags = (wagons.data ?? []).filter((w) => inRange(w.arrival_date, impFrom, impTo) || (!impFrom && !impTo));
   const { visibleWagons: visibleWags, closedCount: closedWagCount, pages: wagPages, currentPage: curWagPage } =
     getVisibleImportWagons(allWags, wagExpanded, wagPage);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
@@ -437,6 +447,10 @@ export function ImportsTab() {
           )}
         </CardContent>
       </Card>
+
+      <ImportPeriodCard
+        from={impFrom} to={impTo} setRange={setRange}
+        data={{ wagons: wagons.data ?? [], hauls: hauls.data ?? [], costs: wcosts.data ?? [], payments: payments.data ?? [], suppliers: suppliers.data ?? [] }} />
 
       {/* Wagony */}
       <Card>
@@ -940,5 +954,107 @@ function WagonSummary({ wagon, costs, sumT, haulsCount, plnPerTon }: { wagon: an
             : <>Szacowany koszt za tonę: <b>{pln(perTon)}/t</b> <span className="text-xs text-muted-foreground">— trafi do FIFO po zamknięciu wagonu</span></>}
         </div>
       </div>
+  );
+}
+
+const plnFmt = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
+const MONTHS = ["styczeń", "luty", "marzec", "kwiecień", "maj", "czerwiec", "lipiec", "sierpień", "wrzesień", "październik", "listopad", "grudzień"];
+
+function ImportPeriodCard({ from, to, setRange, data }: {
+  from: string; to: string; setRange: (f: string, t: string) => void;
+  data: { wagons: any[]; hauls: any[]; costs: any[]; payments: any[]; suppliers: any[] };
+}) {
+  const upload = useServerFn(uploadImportMonthToDrive);
+  const summary = useMemo(() => computeImportSummary(data, from, to), [data, from, to]);
+  const monthOpts = useMemo(() => {
+    const set = new Set<string>([new Date().toISOString().slice(0, 7)]);
+    data.wagons.forEach((w) => w.arrival_date && set.add(String(w.arrival_date).slice(0, 7)));
+    return [...set].sort().reverse();
+  }, [data.wagons]);
+  const selMonth = monthOpts.find((m) => { const r = monthRange(m); return r.from === from && r.to === to; });
+  const label = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`;
+  const drive = useMutation({
+    mutationFn: (month: string) => upload({ data: { month } }),
+    onSuccess: (r) => toast.success(`Wysłano do „${r.folderName}”: ${r.uploaded} nowych plików${r.skipped ? `, ${r.skipped} już było` : ""} + podsumowanie`, {
+      action: { label: "Otwórz", onClick: () => window.open(r.folderUrl, "_blank") },
+    }),
+    onError: (e: any) => toast.error(e.message),
+  });
+  const downloadCsv = () => {
+    const blob = new Blob([importSummaryCsv(summary)], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `podsumowanie-import-${from || "start"}_${to || "dzis"}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const t = summary.total;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Podsumowanie okresu — import</CardTitle>
+        <CardDescription>Wagony liczone według daty przyjazdu (podstawienia). VAT importowy 8% od wartości pelletu i cła. Ten sam okres filtruje listę wagonów poniżej.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <Label>Miesiąc</Label>
+            <Select value={selMonth ?? (!from && !to ? "__all" : "__custom")} onValueChange={(v) => {
+              if (v === "__all") setRange("", "");
+              else if (v !== "__custom") { const r = monthRange(v); setRange(r.from, r.to); }
+            }}>
+              <SelectTrigger className="w-48" aria-label="Miesiąc"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {monthOpts.map((m) => <SelectItem key={m} value={m}>{label(m)}</SelectItem>)}
+                <SelectItem value="__all">Wszystkie daty</SelectItem>
+                <SelectItem value="__custom" disabled>Własny zakres</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1"><Label htmlFor="imp-from">Od</Label><Input id="imp-from" type="date" value={from} onChange={(e) => setRange(e.target.value, to)} /></div>
+          <div className="space-y-1"><Label htmlFor="imp-to">Do</Label><Input id="imp-to" type="date" value={to} onChange={(e) => setRange(from, e.target.value)} /></div>
+          <Button variant="outline" onClick={downloadCsv} disabled={summary.rows.length === 0}>Pobierz CSV</Button>
+          <Button onClick={() => selMonth && drive.mutate(selMonth)} disabled={!selMonth || drive.isPending}
+            title={selMonth ? `Folder „${selMonth} pellet”` : "Wybierz konkretny miesiąc"}>
+            {drive.isPending ? "Wysyłam…" : "Wyślij na Dysk Google"}
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-md bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Pellet</div><div className="text-lg font-semibold">{t2(t.tons)} ({bb(t.units)})</div></div>
+          <div className="rounded-md bg-muted/50 p-3"><div className="text-xs text-muted-foreground">Cło</div><div className="text-lg font-semibold">{plnFmt(t.dutyPln)}</div></div>
+          <div className="rounded-md bg-muted/50 p-3"><div className="text-xs text-muted-foreground">VAT importowy 8%</div><div className="text-lg font-semibold">{plnFmt(t.vat)}</div></div>
+        </div>
+        {summary.rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Brak wagonów w wybranym okresie.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader><TableRow>
+                <TableHead>Wagon</TableHead><TableHead>Dostawca</TableHead><TableHead>Data</TableHead><TableHead>Pellet</TableHead>
+                <TableHead className="text-right">Wartość pelletu</TableHead><TableHead className="text-right">Cło</TableHead>
+                <TableHead className="text-right">Podstawa VAT</TableHead><TableHead className="text-right">VAT 8%</TableHead>
+              </TableRow></TableHeader>
+              <TableBody>
+                {summary.rows.map((r) => (
+                  <TableRow key={r.wagonId}>
+                    <TableCell>{r.wagonNumber} {!r.closed && <Badge variant="outline" title="Wagon otwarty — wartości mogą się zmienić">otwarty</Badge>}</TableCell>
+                    <TableCell>{r.supplier}</TableCell><TableCell>{r.date}</TableCell>
+                    <TableCell className="whitespace-nowrap">{t2(r.tons)} ({bb(r.units)})</TableCell>
+                    <TableCell className="text-right">{plnFmt(r.goodsPln)}</TableCell><TableCell className="text-right">{plnFmt(r.dutyPln)}</TableCell>
+                    <TableCell className="text-right">{plnFmt(r.vatBase)}</TableCell><TableCell className="text-right">{plnFmt(r.vat)}</TableCell>
+                  </TableRow>
+                ))}
+                <TableRow className="font-semibold">
+                  <TableCell colSpan={3}>RAZEM</TableCell>
+                  <TableCell className="whitespace-nowrap">{t2(t.tons)} ({bb(t.units)})</TableCell>
+                  <TableCell className="text-right">{plnFmt(t.goodsPln)}</TableCell><TableCell className="text-right">{plnFmt(t.dutyPln)}</TableCell>
+                  <TableCell className="text-right">{plnFmt(t.vatBase)}</TableCell><TableCell className="text-right">{plnFmt(t.vat)}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

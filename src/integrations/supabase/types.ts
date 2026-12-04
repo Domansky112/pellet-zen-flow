@@ -792,6 +792,37 @@ export type Database = {
         }
         Relationships: []
       }
+      import_drive_uploads: {
+        Row: {
+          created_at: string
+          drive_file_id: string
+          file_name: string | null
+          id: string
+          month: string
+          source_key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          drive_file_id: string
+          file_name?: string | null
+          id?: string
+          month: string
+          source_key: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          drive_file_id?: string
+          file_name?: string | null
+          id?: string
+          month?: string
+          source_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       import_hauls: {
         Row: {
           created_at: string
