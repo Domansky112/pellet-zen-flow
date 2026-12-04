@@ -1,6 +1,20 @@
 import { test } from "node:test";
 import { deepStrictEqual, strictEqual } from "node:assert";
-import { getVisibleImportWagons } from "./import-wagon-list";
+import { filterImportWagonsByPeriod, getVisibleImportWagons } from "./import-wagon-list";
+
+test("okres dat nie ukrywa otwartych wagonów, a zamknięte spoza okresu tak", () => {
+  const wagons = [
+    { id: "open-dec", status: "otwarty", arrival_date: "2026-12-09" },
+    { id: "closed-dec", status: "zamkniety", arrival_date: "2026-12-09" },
+    { id: "closed-nov", status: "zamkniety", arrival_date: "2026-11-25" },
+    { id: "closed-nodate", status: "zamkniety", arrival_date: null },
+  ];
+  deepStrictEqual(
+    filterImportWagonsByPeriod(wagons, "2026-11-01", "2026-11-30").map((wagon) => wagon.id),
+    ["open-dec", "closed-nov"],
+  );
+  strictEqual(filterImportWagonsByPeriod(wagons, "", "").length, 4);
+});
 
 const closed = Array.from({ length: 12 }, (_, index) => ({ id: `closed-${index}`, status: "zamkniety" }));
 const open = { id: "open", status: "otwarty" };

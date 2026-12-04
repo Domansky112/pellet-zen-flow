@@ -7,9 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { addStockEvent, deleteStockEvent } from "@/lib/stock.functions";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { estimateInboundFuelCost } from "@/lib/pickup.functions";
-import { getVisibleImportWagons } from "@/lib/import-wagon-list";
+import { filterImportWagonsByPeriod, getVisibleImportWagons } from "@/lib/import-wagon-list";
 import { getImportHaulsToStockOnClose } from "@/lib/import-wagon-close";
-import { computeImportSummary, importSummaryCsv, inRange, monthRange } from "@/lib/import-period-summary";
+import { computeImportSummary, importSummaryCsv, monthRange } from "@/lib/import-period-summary";
 import { uploadImportMonthToDrive } from "@/lib/import-drive.functions";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -161,7 +161,7 @@ export function ImportsTab() {
   const impTo = search.impTo ?? monthRange(curMonth).to;
   const setRange = (from: string, to: string) =>
     navigate({ to: "/ustawienia", search: (prev: any) => ({ ...prev, impFrom: from, impTo: to }), replace: true });
-  const allWags = (wagons.data ?? []).filter((w) => inRange(w.arrival_date, impFrom, impTo) || (!impFrom && !impTo));
+  const allWags = filterImportWagonsByPeriod(wagons.data ?? [], impFrom, impTo);
   const { visibleWagons: visibleWags, closedCount: closedWagCount, pages: wagPages, currentPage: curWagPage } =
     getVisibleImportWagons(allWags, wagExpanded, wagPage);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
@@ -456,7 +456,7 @@ export function ImportsTab() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Train className="h-5 w-5" />Transporty rozliczone — wagony</CardTitle>
-          <CardDescription>Do wagonu dodajesz kursy na bazę (Big Bagi, tonaż, raport wagowy). Zamknięty wagon można otworzyć do korekty.</CardDescription>
+          <CardDescription>Do wagonu dodajesz kursy na bazę (Big Bagi, tonaż, raport wagowy). Zamknięty wagon można otworzyć do korekty. Otwarte wagony są widoczne niezależnie od wybranego okresu.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 items-end">
@@ -993,7 +993,7 @@ function ImportPeriodCard({ from, to, setRange, data }: {
     <Card>
       <CardHeader>
         <CardTitle>Podsumowanie okresu — import</CardTitle>
-        <CardDescription>Wagony liczone według daty przyjazdu (podstawienia). VAT importowy 8% od wartości pelletu i cła. Ten sam okres filtruje listę wagonów poniżej.</CardDescription>
+        <CardDescription>Wagony liczone według daty przyjazdu (podstawienia). VAT importowy 8% od wartości pelletu i cła. Ten sam okres filtruje zamknięte wagony poniżej; otwarte wagony zostają widoczne.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex flex-wrap items-end gap-3">

@@ -1,3 +1,13 @@
+import { inRange } from "./import-period-summary";
+
+/** Okres dat dotyczy tylko zamkniętych wagonów — otwarte (nierozliczone) są zawsze widoczne. */
+export function filterImportWagonsByPeriod<T extends { status: string; arrival_date?: string | null }>(
+  wagons: T[], from: string, to: string,
+) {
+  if (!from && !to) return wagons;
+  return wagons.filter((wagon) => wagon.status !== "zamkniety" || inRange(wagon.arrival_date, from, to));
+}
+
 export function getVisibleImportWagons<T extends { status: string }>(
   wagons: T[], expanded: boolean, page: number,
 ) {
