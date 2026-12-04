@@ -381,15 +381,13 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
           await supabaseAdmin.from("telegram_chats").insert({
             chat_id: chatIdStr,
             label,
-            is_whitelisted: isStart,
+            is_whitelisted: false,
           });
-        } else if (isStart && !existing.is_whitelisted) {
-          await supabaseAdmin.from("telegram_chats").update({ is_whitelisted: true, label }).eq("id", existing.id);
         } else if (isStop && existing.is_whitelisted) {
           await supabaseAdmin.from("telegram_chats").update({ is_whitelisted: false }).eq("id", existing.id);
         }
 
-        const whitelisted = isStart || (existing?.is_whitelisted && !isStop);
+        const whitelisted = !!existing?.is_whitelisted && !isStop;
         const cmd = text.match(/^\/([a-z_]+)/i)?.[1]?.toLowerCase();
 
         // Multi-step flow input (non-command text while flow is active)
@@ -403,7 +401,9 @@ export const Route = createFileRoute("/api/public/telegram/webhook")({
           return Response.json({ ok: true });
         }
 
-        if (isStart) {
+        if (isStart && !whitelisted) {
+          await replyToChat(chatIdStr, `⏳ Czat oczekuje na zatwierdzenie przez administratora w Pellet OS (Bot).\nchat_id: <code>${chatIdStr}</code>`);
+        } else if (isStart) {
           await replyToChat(chatIdStr, "✅ Pellet OS: czat aktywny.\n\nKomendy:\n/stan — magazyn\n/transport — najbliższe 7 dni\n/tydzien — zbiorcze zestawienie tygodnia\n/dodaj_palete — przepakowanie big bag → paleta\n/id — pokaż chat_id\n/stop — wypisz się");
         } else if (isStop) {
           await clearFlow(supabaseAdmin, chatIdStr);

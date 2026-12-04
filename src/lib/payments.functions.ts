@@ -11,6 +11,7 @@ import {
   DeleteExpenseInput,
   assertStaff,
   assertAdminOnly,
+  assertCanSettleLead,
 } from "@/lib/payments.shared";
 
 // ─────────────────────────────────────────────────────────────
@@ -74,7 +75,7 @@ export const updateLeadPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => UpdatePaymentInput.parse(d))
   .handler(async ({ data, context }) => {
-    await assertStaff(context);
+    await assertCanSettleLead(context, data.leadId);
 
     // pobierz stan przed edycją, żeby wykryć usunięcie płatności
     const { data: prev } = await context.supabase

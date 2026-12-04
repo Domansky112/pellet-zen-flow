@@ -29,9 +29,16 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 const MAX_COMMISSION_FILES = 3;
 async function openCommissionFile(path: string) {
-  const { data, error } = await supabase.storage.from("import-docs").createSignedUrl(path, 300);
-  if (error || !data) return toast.error("Nie udało się otworzyć pliku");
-  window.open(data.signedUrl, "_blank");
+  const win = window.open("", "_blank");
+  const { data, error } = await supabase.storage.from("import-docs").download(path);
+  if (error || !data) {
+    win?.close();
+    return toast.error("Nie udało się otworzyć pliku");
+  }
+  const url = URL.createObjectURL(data);
+  if (win) win.location.href = url;
+  else window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 async function attachCommissionFile(id: string, current: string[], file: File) {
   const path = `afiliacje/${id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]/g, "_")}`;

@@ -131,22 +131,24 @@ export function EmployeeCalendarTab() {
 
   function printPayslip() {
     if (!selected) return;
+    const esc = (v: unknown) =>
+      String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
     const rows = (logs as any[])
       .filter((l) => Number(l.amount) > 0)
       .map(
         (l) =>
-          `<tr><td>${l.work_date}</td><td>${TYPE_LABEL[l.entry_type]}</td><td style="text-align:right">${
+          `<tr><td>${esc(l.work_date)}</td><td>${esc(TYPE_LABEL[l.entry_type])}</td><td style="text-align:right">${
             l.entry_type === "akord" ? Number(l.pallets_count) : "—"
           }</td><td style="text-align:right">${Number(l.amount).toFixed(2)} zł</td><td>${
             l.status === "wyplacone" ? "Wypłacone" : "Do wypłaty"
           }</td></tr>`,
       )
       .join("");
-    const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Kwit wypłaty — ${selected.full_name}</title>
+    const html = `<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Kwit wypłaty — ${esc(selected.full_name)}</title>
 <style>body{font-family:system-ui,sans-serif;padding:32px;color:#111}h1{font-size:20px}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px}th,td{border:1px solid #ddd;padding:6px 8px}th{background:#f5f5f5;text-align:left}.sum{margin-top:16px;font-size:16px;font-weight:600}</style>
 </head><body>
-<h1>Kwit wypłaty — ${selected.full_name}</h1>
-<div>Okres: ${from} → ${to}${selected.position ? ` · ${selected.position}` : ""}</div>
+<h1>Kwit wypłaty — ${esc(selected.full_name)}</h1>
+<div>Okres: ${esc(from)} → ${esc(to)}${selected.position ? ` · ${esc(selected.position)}` : ""}</div>
 <table><thead><tr><th>Data</th><th>Typ</th><th>Palety</th><th>Kwota</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>
 <div class="sum">Dni pracy: ${summary.days} · Palety: ${summary.pallets} · Razem: ${summary.total.toFixed(2)} zł</div>
 <p style="margin-top:48px">Podpis pracownika: ..............................</p>

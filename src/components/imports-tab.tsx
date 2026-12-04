@@ -45,9 +45,16 @@ async function uploadFile(folder: string, file: File) {
   return path;
 }
 async function openFile(path: string) {
-  const { data, error } = await supabase.storage.from("import-docs").createSignedUrl(path, 300);
-  if (error || !data) return toast.error("Nie udało się otworzyć pliku");
-  window.open(data.signedUrl, "_blank");
+  const win = window.open("", "_blank");
+  const { data, error } = await supabase.storage.from("import-docs").download(path);
+  if (error || !data) {
+    win?.close();
+    return toast.error("Nie udało się otworzyć pliku");
+  }
+  const url = URL.createObjectURL(data);
+  if (win) win.location.href = url;
+  else window.open(url, "_blank");
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function FileSlot({ path, label, onPick, busy }: { path?: string | null; label: string; onPick: (f: File) => void; busy?: boolean }) {
