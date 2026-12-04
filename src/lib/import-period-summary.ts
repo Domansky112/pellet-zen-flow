@@ -24,6 +24,13 @@ export function monthRange(month: string) {
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, "0")}` };
 }
 
+/** Miesiąc rozliczenia wagonu: data przyjazdu, a jeśli pierwszy kurs był wcześniej — data pierwszego kursu. */
+export function wagonPeriodDate(wagon: Row, hauls: Row[]): string | null {
+  const dates = hauls.filter((h) => h["wagon_id"] === wagon["id"] && h["haul_date"]).map((h) => String(h["haul_date"]).slice(0, 10));
+  if (wagon["arrival_date"]) dates.push(String(wagon["arrival_date"]).slice(0, 10));
+  return dates.length ? dates.sort()[0]! : null;
+}
+
 /** Average PLN/t from a supplier's transfers that have a PLN value (same rule as wagon cost). */
 export function supplierPlnPerTon(payments: Row[], supplierId: string) {
   let amt = 0, tons = 0;
@@ -40,8 +47,8 @@ export function computeImportSummary(
   from: string, to: string,
 ): ImportSummary {
   const rows: ImportSummaryRow[] = data.wagons
-    .filter((w) => inRange(w["arrival_date"], from, to))
-    .sort((a, b) => String(a["arrival_date"]).localeCompare(String(b["arrival_date"])))
+    .filter((w) => inRange(wagonPeriodDate(w, data.hauls), from, to))
+    .sort((a, b) => String(wagonPeriodDate(a, data.hauls)).localeCompare(String(wagonPeriodDate(b, data.hauls))))
     .map((w) => {
       const hs = data.hauls.filter((h) => h["wagon_id"] === w["id"]);
       const tons = hs.reduce((a, h) => a + Number(h["tons"] ?? 0), 0);
@@ -52,7 +59,7 @@ export function computeImportSummary(
         .reduce((a, c) => a + toPln(c["amount"], c["currency"], c["exchange_rate"]), 0);
       const vatBase = goods + duty;
       return {
-        wagonId: w["id"], wagonNumber: w["wagon_number"] ?? "", date: String(w["arrival_date"] ?? "").slice(0, 10),
+        wagonId: w["id"], wagonNumber: w["wagon_number"] ?? "", date: wagonPeriodDate(w, data.hauls) ?? "",
         supplier: data.suppliers.find((s) => s["id"] === w["supplier_id"])?.["name"] ?? "—",
         closed: w["status"] === "zamkniety",
         tons: r2(tons), units: Math.round(units), goodsPln: r2(goods), dutyPln: r2(duty),

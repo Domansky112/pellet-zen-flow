@@ -9,7 +9,7 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Keep import-wagon list selection in the browser-safe `import-wagon-list` helper; paginate only closed wagons so open work stays visible on every page.
+- Keep import-wagon list selection in the browser-safe `import-wagon-list` helper; paginate only closed wagons; the period filter and summary share `wagonPeriodDate` (arrival or earlier first haul) so list and totals match.
 - Payroll from employee_work_logs counts as its own cost; expenses linked via employee_work_logs.expense_id are excluded from manual costs (helper src/lib/payroll-dedup.ts) in both Płatności and the PDF report, so calendar payouts never count twice.
 - Import period summary (pellet, cło, VAT importowy) lives in browser-safe `src/lib/import-period-summary.ts`, shared by the screen and the Google Drive upload so both show the same numbers.
 - Google Drive uploads of import documents go through the server-only `import-drive.server.ts` (admin-checked) and record each sent file in `import_drive_uploads` so repeat sends never duplicate files.

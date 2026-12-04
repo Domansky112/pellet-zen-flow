@@ -1,11 +1,11 @@
-import { inRange } from "./import-period-summary";
+import { inRange, wagonPeriodDate } from "./import-period-summary";
 
-/** Okres dat dotyczy tylko zamkniętych wagonów — otwarte (nierozliczone) są zawsze widoczne. */
-export function filterImportWagonsByPeriod<T extends { status: string; arrival_date?: string | null }>(
-  wagons: T[], from: string, to: string,
+/** Filtr okresu pokazuje tylko wagony rozliczane w tym okresie (przyjazd lub wcześniejszy pierwszy kurs), otwarte też. */
+export function filterImportWagonsByPeriod<T extends { id?: string; status: string; arrival_date?: string | null }>(
+  wagons: T[], from: string, to: string, hauls: Record<string, any>[] = [],
 ) {
   if (!from && !to) return wagons;
-  return wagons.filter((wagon) => wagon.status !== "zamkniety" || inRange(wagon.arrival_date, from, to));
+  return wagons.filter((wagon) => inRange(wagonPeriodDate(wagon, hauls), from, to));
 }
 
 export function getVisibleImportWagons<T extends { status: string }>(

@@ -161,7 +161,7 @@ export function ImportsTab() {
   const impTo = search.impTo ?? monthRange(curMonth).to;
   const setRange = (from: string, to: string) =>
     navigate({ to: "/ustawienia", search: (prev: any) => ({ ...prev, impFrom: from, impTo: to }), replace: true });
-  const allWags = filterImportWagonsByPeriod(wagons.data ?? [], impFrom, impTo);
+  const allWags = filterImportWagonsByPeriod(wagons.data ?? [], impFrom, impTo, hauls.data ?? []);
   const { visibleWagons: visibleWags, closedCount: closedWagCount, pages: wagPages, currentPage: curWagPage } =
     getVisibleImportWagons(allWags, wagExpanded, wagPage);
   const perTon = num(pay.amount) > 0 && num(pay.tons) > 0 ? num(pay.amount) / num(pay.tons) : 0;
