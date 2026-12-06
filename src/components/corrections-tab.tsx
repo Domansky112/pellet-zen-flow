@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2, Check, Undo2 } from "lucide-react";
+import { Plus, Trash2, Check, Undo2, Pencil, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,22 @@ export function CorrectionsTab() {
     onSuccess: () => { refresh(); toast.success("Usunięto osobę"); },
     onError: () => toast.error("Nie można usunąć osoby, która ma wpisy"),
   });
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const renamePerson = useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      const trimmed = name.trim();
+      if (trimmed.length < 2) throw new Error("Imię i nazwisko musi mieć co najmniej 2 znaki");
+      const { error } = await supabase.from("correction_people").update({ full_name: trimmed }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { setEditingId(null); setEditName(""); refresh(); toast.success("Zmieniono nazwę"); },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const startRename = (p: Person) => { setEditingId(p.id); setEditName(p.full_name); };
+  const cancelRename = () => { setEditingId(null); setEditName(""); };
+  const saveRename = () => { if (editingId) renamePerson.mutate({ id: editingId, name: editName }); };
 
   const today = new Date().toISOString().slice(0, 10);
   const [form, setForm] = useState({ creditor_id: "", debtor_id: "", amount: "", entry_date: today, description: "" });
@@ -126,22 +142,55 @@ export function CorrectionsTab() {
           <CardContent className="space-y-3">
             <div className="flex gap-2">
               <Input placeholder="Imię i nazwisko" value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <Button disabled={newName.trim().length < 2 || addPerson.isPending} onClick={() => addPerson.mutate()}>
+              <Button disabled={newName.trim().length < 2 || addPerson.isPending} aria-label="Dodaj osobę" onClick={() => addPerson.mutate()}>
                 <Plus className="h-4 w-4" />
               </Button>
             </div>
             {(people.data ?? []).map((p) => {
               const b = balances.get(p.id) ?? 0;
+              const editing = editingId === p.id;
               return (
-                <div key={p.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
-                  <span>{p.full_name}</span>
-                  <div className="flex items-center gap-2">
-                    <span className={b > 0 ? "text-primary font-medium" : b < 0 ? "text-destructive font-medium" : "text-muted-foreground"}>
-                      {b > 0 ? "+" : ""}{zl(b)}
-                    </span>
-                    <Button size="icon" variant="ghost" onClick={() => confirm(`Usunąć ${p.full_name}?`) && delPerson.mutate(p.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                <div key={p.id} className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                  {editing ? (
+                    <Input
+                      autoFocus
+                      aria-label="Zmień imię i nazwisko"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") saveRename();
+                        if (e.key === "Escape") cancelRename();
+                      }}
+                      className="h-8"
+                    />
+                  ) : (
+                    <span className="truncate">{p.full_name}</span>
+                  )}
+                  <div className="flex items-center gap-1">
+                    {!editing && (
+                      <span className={b > 0 ? "text-primary font-medium" : b < 0 ? "text-destructive font-medium" : "text-muted-foreground"}>
+                        {b > 0 ? "+" : ""}{zl(b)}
+                      </span>
+                    )}
+                    {editing ? (
+                      <>
+                        <Button size="icon" variant="ghost" aria-label="Zapisz nazwę" disabled={renamePerson.isPending} onClick={saveRename}>
+                          <Check className="h-4 w-4" />
+                        </Button>
+                        <Button size="icon" variant="ghost" aria-label="Anuluj zmianę nazwy" onClick={cancelRename}>
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button size="icon" variant="ghost" aria-label="Zmień nazwę" onClick={() => startRename(p)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button size="icon" variant="ghost" aria-label="Usuń osobę" onClick={() => confirm(`Usunąć ${p.full_name}?`) && delPerson.mutate(p.id)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
