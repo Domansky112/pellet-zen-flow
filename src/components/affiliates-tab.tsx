@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Handshake, Plus, Pencil, Trash2, Wallet, Receipt, Paperclip } from "lucide-react";
+import { Handshake, Plus, Pencil, Trash2, Wallet, Receipt, Paperclip, KeyRound } from "lucide-react";
+import { PartnerAccessDialog } from "@/components/partner-access-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,6 +109,7 @@ export function AffiliatesTab() {
   const [editing, setEditing] = useState<any | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [accessId, setAccessId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({ queryKey: ["affiliate-partners"], queryFn: () => listFn() });
   const partners = data?.partners ?? [];
@@ -132,6 +134,7 @@ export function AffiliatesTab() {
   });
 
   const detail = partners.find((p) => p.id === detailId) ?? null;
+  const accessPartner = partners.find((p) => p.id === accessId) ?? null;
 
   return (
     <Card>
@@ -169,7 +172,7 @@ export function AffiliatesTab() {
                 <TableHead>Kontakt</TableHead>
                 <TableHead className="text-right">Do zapłaty</TableHead>
                 <TableHead className="text-right">Wypłacono</TableHead>
-                <TableHead className="w-[220px] text-right">Akcje</TableHead>
+                <TableHead className="w-[260px] text-right">Akcje</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -182,6 +185,9 @@ export function AffiliatesTab() {
                     )}
                     {p.status !== "aktywny" && (
                       <Badge variant="outline" className="mt-1">nieaktywny</Badge>
+                    )}
+                    {p.user_id && (
+                      <div className="mt-1 text-xs text-muted-foreground">Panel: {p.portal_email ?? "dostęp aktywny"}</div>
                     )}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
@@ -201,6 +207,15 @@ export function AffiliatesTab() {
                   <TableCell className="text-right space-x-1">
                     <Button size="sm" variant="secondary" onClick={() => setDetailId(p.id)}>
                       <Receipt className="h-4 w-4 mr-1" /> Prowizje
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Dostęp do panelu partnera"
+                      aria-label={`Dostęp do panelu — ${p.full_name}`}
+                      onClick={() => setAccessId(p.id)}
+                    >
+                      <KeyRound className={p.user_id ? "h-4 w-4 text-primary" : "h-4 w-4"} />
                     </Button>
                     <Button
                       size="icon"
@@ -236,6 +251,14 @@ export function AffiliatesTab() {
         submitting={save.isPending}
         onSubmit={(p) => save.mutate(p)}
       />
+      {accessPartner && (
+        <PartnerAccessDialog
+          key={accessPartner.id}
+          partner={accessPartner}
+          open
+          onOpenChange={(o) => !o && setAccessId(null)}
+        />
+      )}
       {detail && (
         <CommissionsDialog
           open={!!detailId}

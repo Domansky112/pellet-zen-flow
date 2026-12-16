@@ -199,6 +199,8 @@ async function prepareFromTransport(
   supabase: any,
   transportId: string,
   issuerName: string,
+  /** Gdy podane — dokument obejmuje wyłącznie pozycje tych zamówień (panel partnera). */
+  onlyLeadIds?: Set<string>,
 ): Promise<WzDocumentData> {
   const { data: t, error } = await supabase
     .from("transports")
@@ -210,7 +212,11 @@ async function prepareFromTransport(
   if (error) throw new Error(error.message);
   if (!t) throw new Error("Transport nie istnieje");
 
-  const rawItems = (t.transport_items ?? []) as any[];
+  const allItems = (t.transport_items ?? []) as any[];
+  const rawItems = onlyLeadIds
+    ? allItems.filter((i) => i.leads?.id && onlyLeadIds.has(i.leads.id))
+    : allItems;
+  if (onlyLeadIds && rawItems.length === 0) throw new Error("Brak dostępu do tego dokumentu.");
   const items = rawItems.map((i) => buildItem(i.product, Number(i.quantity)));
   const recipients: WzRecipient[] = rawItems
     .map((i): WzRecipient =>
@@ -560,4 +566,20 @@ export const getWzDocument = createServerFn({ method: "POST" })
     const dto = applyRouteInfo(applyRecipientFilter(raw, data.recipientKeys), data.includeRouteInfo);
     const file = generateWzFile(dto);
     return { data: dto, file };
+  });
+
+/** WZ dla partnera afiliacyjnego: tylko pozycje jego ferm, bez telefonów klientów i danych trasy. */
+export const getPartnerWzData = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ transportId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { resolvePartner, loadPartnerScope } = await import("@/lib/partner-portal.server");
+    const { admin, partner } = await resolvePartner(context);
+    const scope = await loadPartnerScope(admin, partner.id);
+    const dto = await prepareFromTransport(admin, data.transportId, "", scope.leadIds);
+    return {
+      ...dto,
+      carrier: { ...dto.carrier, notes: cleanCarrierNotes(dto.carrier.notes) },
+      recipients: dto.recipients.map((r) => ({ ...r, phone: null, email: null })),
+    };
   });

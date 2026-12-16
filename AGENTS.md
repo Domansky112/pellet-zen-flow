@@ -13,3 +13,6 @@
 - Payroll from employee_work_logs counts as its own cost; expenses linked via employee_work_logs.expense_id are excluded from manual costs (helper src/lib/payroll-dedup.ts) in both Płatności and the PDF report, so calendar payouts never count twice.
 - Import period summary (pellet, cło, VAT importowy) lives in browser-safe `src/lib/import-period-summary.ts`, shared by the screen and the Google Drive upload so both show the same numbers.
 - Google Drive uploads of import documents go through the server-only `import-drive.server.ts` (admin-checked) and record each sent file in `import_drive_uploads` so repeat sends never duplicate files.
+- Affiliate partners (role `partner`) get no RLS access to business tables; the partner panel reads only through `partner-portal.server.ts`, which derives the partner from the signed-in user and returns hand-picked fields, so prices and other partners' data can never leak.
+- Farm grouping (NIP, company, address) lives in `src/lib/farm-grouping.ts`, shared by Kurniki and the partner panel so both resolve the same farms; the "partner sees only own orders" rule is the tested `selectPartnerLeadIds` in `src/lib/partner-portal.ts`.
+- Partner logins are created only via `setAffiliatePartnerAccess` (admin-checked), which strips the default signup role and leaves just `partner`; partner accounts are hidden from the CRM users list.

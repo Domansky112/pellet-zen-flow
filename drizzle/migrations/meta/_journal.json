@@ -127,6 +127,13 @@
       "when": 1796390051202,
       "tag": "0017_settle_payment_ownership_check",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797431076537,
+      "tag": "0018_affiliate_partner_portal_access",
+      "breakpoints": true
     }
   ]
 }

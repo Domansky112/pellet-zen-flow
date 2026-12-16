@@ -61,6 +61,9 @@ export type AffiliatePartnerRow = {
   rate_per_ton: number | null;
   notes: string | null;
   status: string;
+  user_id: string | null;
+  /** E-mail, którym partner loguje się do panelu (gdy ma dostęp). */
+  portal_email: string | null;
   pending_total: number;
   pending_count: number;
   paid_total: number;
@@ -73,7 +76,7 @@ export const listAffiliatePartners = createServerFn({ method: "GET" })
     const [{ data: partners, error }, { data: comms, error: e2 }] = await Promise.all([
       context.supabase
         .from("affiliate_partners")
-        .select("id, full_name, phone, email, nip, bank_account, notes, status, rate_per_ton")
+        .select("id, full_name, phone, email, nip, bank_account, notes, status, rate_per_ton, user_id")
         .order("full_name", { ascending: true })
         .limit(500),
       context.supabase.from("affiliate_commissions").select("partner_id, amount, status").limit(5000),
@@ -81,11 +84,24 @@ export const listAffiliatePartners = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     if (e2) throw new Error(e2.message);
 
+    const portalEmails = new Map<string, string>();
+    const withAccess = (partners ?? []).filter((p: any) => p.user_id);
+    if (withAccess.length > 0) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await Promise.all(
+        withAccess.map(async (p: any) => {
+          const { data: u } = await supabaseAdmin.auth.admin.getUserById(p.user_id);
+          if (u?.user?.email) portalEmails.set(p.id, u.user.email);
+        }),
+      );
+    }
+
     const rows: AffiliatePartnerRow[] = (partners ?? []).map((p: any) => {
       const mine = (comms ?? []).filter((c: any) => c.partner_id === p.id);
       const pending = mine.filter((c: any) => c.status === "nierozliczona");
       return {
         ...p,
+        portal_email: portalEmails.get(p.id) ?? null,
         pending_total: pending.reduce((s: number, c: any) => s + Number(c.amount ?? 0), 0),
         pending_count: pending.length,
         paid_total: mine
@@ -113,8 +129,113 @@ export const deleteAffiliatePartner = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const { data: row } = await context.supabase
+      .from("affiliate_partners")
+      .select("user_id")
+      .eq("id", data.id)
+      .maybeSingle();
     const { error } = await context.supabase.from("affiliate_partners").delete().eq("id", data.id);
     if (error) throw new Error(error.message);
+    // Usunięty partner nie może zachować konta do panelu.
+    if ((row as any)?.user_id) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.auth.admin.deleteUser((row as any).user_id);
+    }
+    return { ok: true };
+  });
+
+// ─────────────────────────────────────────────────────────────
+// Dostęp partnera do panelu partnera (login = e-mail, hasło nadaje administrator)
+// ─────────────────────────────────────────────────────────────
+
+export const setAffiliatePartnerAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        partner_id: z.string().uuid(),
+        email: z.string().trim().toLowerCase().email().max(120),
+        password: z.string().min(8).max(128).nullable().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    const { data: partner, error: pe } = await admin
+      .from("affiliate_partners")
+      .select("id, full_name, user_id")
+      .eq("id", data.partner_id)
+      .maybeSingle();
+    if (pe) throw new Error(pe.message);
+    if (!partner) throw new Error("Nie znaleziono partnera.");
+    const friendly = (msg: string) =>
+      /already|registered|exists/i.test(msg) ? "Ten adres e-mail jest już używany przez inne konto." : msg;
+
+    if (partner.user_id) {
+      const patch: Record<string, unknown> = { email: data.email, email_confirm: true };
+      if (data.password) patch["password"] = data.password;
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(partner.user_id, patch);
+      if (error) throw new Error(friendly(error.message));
+    } else {
+      if (!data.password) throw new Error("Podaj hasło dla nowego konta (min. 8 znaków).");
+      const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+        email: data.email,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: { full_name: partner.full_name, role: "partner" },
+      });
+      if (error) throw new Error(friendly(error.message));
+      const uid = created.user?.id;
+      if (!uid) throw new Error("Nie udało się utworzyć konta.");
+      // Nowe konto dostaje wyłącznie rolę partnera — żadnej roli firmowej.
+      const { error: delErr } = await admin.from("user_roles").delete().eq("user_id", uid);
+      const { error: insErr } = delErr
+        ? { error: delErr }
+        : await admin.from("user_roles").insert({ user_id: uid, role: "partner" });
+      const { error: linkErr } = insErr
+        ? { error: insErr }
+        : await admin.from("affiliate_partners").update({ user_id: uid }).eq("id", partner.id);
+      if (linkErr) {
+        await supabaseAdmin.auth.admin.deleteUser(uid);
+        throw new Error(linkErr.message);
+      }
+    }
+    await admin.from("audit_log").insert({
+      actor_id: context.userId,
+      action: partner.user_id ? "affiliate_partner.access_updated" : "affiliate_partner.access_granted",
+      entity_type: "affiliate_partner",
+      entity_id: partner.id,
+      details: { email: data.email, password_changed: !!data.password },
+    });
+    return { ok: true };
+  });
+
+export const revokeAffiliatePartnerAccess = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ partner_id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    const { data: partner } = await admin
+      .from("affiliate_partners")
+      .select("id, user_id")
+      .eq("id", data.partner_id)
+      .maybeSingle();
+    if (!partner?.user_id) return { ok: true };
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(partner.user_id);
+    if (error && !/not found/i.test(error.message)) throw new Error(error.message);
+    const { error: ue } = await admin.from("affiliate_partners").update({ user_id: null }).eq("id", partner.id);
+    if (ue) throw new Error(ue.message);
+    await admin.from("audit_log").insert({
+      actor_id: context.userId,
+      action: "affiliate_partner.access_revoked",
+      entity_type: "affiliate_partner",
+      entity_id: partner.id,
+      details: {},
+    });
     return { ok: true };
   });
 

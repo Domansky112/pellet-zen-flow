@@ -1,6 +1,8 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { Flame, LogOut } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -23,7 +25,8 @@ export const Route = createFileRoute("/_authenticated")({
       if (target === "/403" || target === location.pathname) {
         throw redirect({ to: "/403" });
       }
-      if (typeof window !== "undefined") sessionStorage.setItem("rbac_denied", "1");
+      // Partner zawsze trafia do swojego panelu — bez komunikatu o braku uprawnień.
+      if (typeof window !== "undefined" && target !== "/partner") sessionStorage.setItem("rbac_denied", "1");
       throw redirect({ to: target as "/dashboard" });
     }
 
@@ -43,6 +46,38 @@ function AuthedLayout() {
     }
   }, []);
 
+
+  const { roles } = Route.useRouteContext();
+  if (roles.length > 0 && roles.every((r) => r === "partner")) {
+    return (
+      <div className="flex min-h-screen w-full flex-col bg-background">
+        <ImpersonationBanner />
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Flame className="h-4 w-4" />
+          </div>
+          <div className="min-w-0 leading-tight">
+            <div className="truncate font-display text-sm font-semibold">Słoneczny Pellet</div>
+            <div className="text-[11px] text-muted-foreground">Panel partnera</div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ml-auto"
+            onClick={async () => {
+              await supabase.auth.signOut();
+              window.location.href = "/auth";
+            }}
+          >
+            <LogOut className="mr-1 h-4 w-4" /> Wyloguj
+          </Button>
+        </header>
+        <main className="min-w-0 flex-1">
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <SidebarProvider>

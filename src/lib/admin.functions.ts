@@ -377,7 +377,10 @@ export const listCrmUsers = createServerFn({ method: "GET" })
       arr.push(r.role);
       rolesByUser.set(r.user_id, arr);
     }
-    return (usersData?.users ?? []).map((u) => ({
+    // Konta partnerów afiliacyjnych zarządzane są w Afiliacjach, nie na liście pracowników.
+    return (usersData?.users ?? [])
+      .filter((u) => !(rolesByUser.get(u.id) ?? []).includes("partner"))
+      .map((u) => ({
       id: u.id,
       email: u.email ?? "",
       full_name:

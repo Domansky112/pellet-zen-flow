@@ -37,3 +37,20 @@ export function clearImpersonation() {
     /* ignore */
   }
 }
+
+/** Przełącza przeglądarkę na konto wskazane przez administratora, zapamiętując jego sesję do powrotu. */
+export async function switchToImpersonatedSession(res: { email: string; token_hash: string }) {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data: cur } = await supabase.auth.getSession();
+  if (cur.session?.refresh_token && cur.session?.access_token) {
+    saveImpersonation({
+      admin_email: cur.session.user?.email ?? "administrator",
+      admin_access_token: cur.session.access_token,
+      admin_refresh_token: cur.session.refresh_token,
+      target_email: res.email,
+    });
+  }
+  await supabase.auth.signOut({ scope: "local" });
+  const { error } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: res.token_hash });
+  if (error) throw new Error(error.message);
+}

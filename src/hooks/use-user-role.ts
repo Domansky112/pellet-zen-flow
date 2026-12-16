@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { AppRole } from "@/lib/rbac";
 
-const VALID: AppRole[] = ["admin", "sales", "warehouse", "transport", "logistyk"];
+const VALID: AppRole[] = ["admin", "sales", "warehouse", "transport", "logistyk", "partner"];
 
 /** Odczyt ról z tokenu JWT (user_metadata/app_metadata) + tabeli user_roles. */
 export async function fetchUserRoles(): Promise<AppRole[]> {

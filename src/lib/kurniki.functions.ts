@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { getUserScope } from "@/lib/scope";
 import { realLeadNote } from "@/lib/lead-notes";
+import { groupFarmLeads } from "@/lib/farm-grouping";
 
 export const listPoultryFarms = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -17,37 +18,14 @@ export const listPoultryFarms = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     let rows: any[] = data ?? [];
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const rootOf = (r: any): string => {
-      let cur = r; const seen = new Set<string>();
-      while (cur.parent_lead_id && byId.has(cur.parent_lead_id) && !seen.has(cur.id)) { seen.add(cur.id); cur = byId.get(cur.parent_lead_id); }
-      return cur.id;
-    };
     const { data: rem } = await context.supabase
       .from("poultry_reminders").select("lead_id, reminder_date, status")
       .in("status", ["do_zadzwonienia", "w_trakcie"]).order("reminder_date");
-    const groups = new Map<string, any[]>();
-    const norm = (v: any) => String(v ?? "").toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]/g, "");
-    const locKey = (r: any) => {
-      const nip = String(r.invoice_nip ?? "").replace(/\D/g, "");
-      if (nip.length >= 10) return "n:" + nip;
-      if (norm(r.invoice_company)) return "c:" + norm(r.invoice_company);
-      const addr = norm(r.street) + "|" + norm(r.postal_code) + "|" + norm(r.city);
-      if (norm(r.street) && (norm(r.postal_code) || norm(r.city))) return "a:" + addr;
-      return "r:" + rootOf(r);
-    };
-    const keyRoot = new Map<string, string>();
-    for (const r of rows) {
-      const root = byId.get(rootOf(r));
-      const k = locKey(root);
-      if (!keyRoot.has(k)) keyRoot.set(k, root.id);
-      const g = keyRoot.get(k)!;
-      groups.set(g, [...(groups.get(g) ?? []), r]);
-    }
+    const groups = groupFarmLeads(rows);
     const { data: settingsRows } = await context.supabase.from("poultry_farm_settings" as any).select("*");
     const settingsMap = new Map(((settingsRows as any[]) ?? []).map((s) => [s.farm_key, s]));
-    let farms = [...groups.entries()].map(([rootId, leads]) => {
+    let farms = groups.map(({ rootId, farmKey, leads }) => {
       const root = byId.get(rootId);
-      const farmKey = locKey(root);
       const ids = new Set(leads.map((l) => l.id));
       const next = (rem ?? []).find((x: any) => ids.has(x.lead_id));
       const done = leads.filter((l) => l.status_key === "wygrany" || l.status === "wygrany");

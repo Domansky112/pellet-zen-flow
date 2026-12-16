@@ -68,3 +68,42 @@ export async function downloadAffiliateSettlementPdf(partner: any, settlement: a
   const safe = partner.full_name.replace(/[^\p{L}\p{N}]+/gu, "-");
   doc.save(`zestawienie-afiliacyjne-${safe}-${settlement.paid_at}.pdf`);
 }
+
+/** Historia wypłat partnera w wybranym okresie (jedna pozycja = jedno rozliczenie). */
+export async function downloadAffiliatePayoutHistoryPdf(
+  partner: any,
+  settlements: { paid_at: string; method: string; total_amount: number; items: number }[],
+  from: string,
+  to: string,
+) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const [r, b] = await Promise.all([b64(fontRegularUrl), b64(fontBoldUrl)]);
+  doc.addFileToVFS("R.ttf", r); doc.addFont("R.ttf", F, "normal");
+  doc.addFileToVFS("B.ttf", b); doc.addFont("B.ttf", F, "bold");
+  const M = 15, W = doc.internal.pageSize.getWidth();
+  doc.setFont(F, "bold").setFontSize(14).text("Historia wypłat prowizji", M, 20);
+  doc.setFont(F, "normal").setFontSize(9).setTextColor(110);
+  doc.text(`Okres: ${from ? dmy(from) : "początek"} – ${to ? dmy(to) : "dziś"}`, M, 26);
+  doc.text(`Wygenerowano: ${new Date().toLocaleString("pl-PL")}`, W - M, 26, { align: "right" });
+  doc.setTextColor(20);
+  autoTable(doc, {
+    startY: 32, margin: { left: M, right: M }, theme: "plain",
+    body: [["Partner", partner.full_name], ["NIP", partner.nip || "—"], ["Rachunek", partner.bank_account || "—"]],
+    styles: { font: F, fontSize: 9, cellPadding: 1 },
+    columnStyles: { 0: { fontStyle: "bold", cellWidth: 35 } },
+  });
+  const total = settlements.reduce((s, x) => s + Number(x.total_amount || 0), 0);
+  autoTable(doc, {
+    startY: (doc as any).lastAutoTable.finalY + 6, margin: { left: M, right: M }, theme: "grid",
+    head: [["Data wypłaty", "Forma", "Liczba pozycji", "Kwota"]],
+    body: [
+      ...settlements.map((s) => [dmy(s.paid_at), METHODS[s.method] ?? s.method, String(s.items), pln(s.total_amount)]),
+      [{ content: "RAZEM", colSpan: 3, styles: { fontStyle: "bold" } }, { content: pln(total), styles: { fontStyle: "bold" } }],
+    ],
+    styles: { font: F, fontSize: 9, cellPadding: 1.8, lineColor: 214, lineWidth: 0.1 },
+    headStyles: { font: F, fontStyle: "bold", fillColor: 240, textColor: 20 },
+    columnStyles: { 2: { halign: "right" }, 3: { halign: "right" } },
+  });
+  const safe = partner.full_name.replace(/[^\p{L}\p{N}]+/gu, "-");
+  doc.save(`historia-wyplat-${safe}.pdf`);
+}

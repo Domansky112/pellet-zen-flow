@@ -105,6 +105,7 @@ export type Database = {
           rate_per_ton: number | null
           status: string
           updated_at: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -120,6 +121,7 @@ export type Database = {
           rate_per_ton?: number | null
           status?: string
           updated_at?: string
+          user_id?: string | null
         }
         Update: {
           bank_account?: string | null
@@ -134,6 +136,7 @@ export type Database = {
           rate_per_ton?: number | null
           status?: string
           updated_at?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -2561,7 +2564,13 @@ export type Database = {
       sync_delivery_history: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
-      app_role: "admin" | "sales" | "warehouse" | "transport" | "logistyk"
+      app_role:
+        | "admin"
+        | "sales"
+        | "warehouse"
+        | "transport"
+        | "logistyk"
+        | "partner"
       lead_source: "www" | "email" | "telefon" | "b2b" | "inne"
       lead_status: "nowy" | "w_kontakcie" | "oferta" | "wygrany" | "przegrany"
       product_type: "pellet_paleta" | "pellet_bigbag" | "inne"
@@ -2704,7 +2713,14 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      app_role: ["admin", "sales", "warehouse", "transport", "logistyk"],
+      app_role: [
+        "admin",
+        "sales",
+        "warehouse",
+        "transport",
+        "logistyk",
+        "partner",
+      ],
       lead_source: ["www", "email", "telefon", "b2b", "inne"],
       lead_status: ["nowy", "w_kontakcie", "oferta", "wygrany", "przegrany"],
       product_type: ["pellet_paleta", "pellet_bigbag", "inne"],

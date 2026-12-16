@@ -22,6 +22,7 @@ import { Route as AuthenticatedKalendarzRouteImport } from './routes/_authentica
 import { Route as AuthenticatedKonsolidacjaRouteImport } from './routes/_authenticated/konsolidacja'
 import { Route as AuthenticatedKurnikiRouteImport } from './routes/_authenticated/kurniki'
 import { Route as AuthenticatedMagazynRouteImport } from './routes/_authenticated/magazyn'
+import { Route as AuthenticatedPartnerRouteImport } from './routes/_authenticated/partner'
 import { Route as AuthenticatedPlatnosciRouteImport } from './routes/_authenticated/platnosci'
 import { Route as AuthenticatedTransportRouteImport } from './routes/_authenticated/transport'
 import { Route as AuthenticatedUstawieniaRouteImport } from './routes/_authenticated/ustawienia'
@@ -95,6 +96,11 @@ const AuthenticatedMagazynRoute = AuthenticatedMagazynRouteImport.update({
   path: '/magazyn',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedPartnerRoute = AuthenticatedPartnerRouteImport.update({
+  id: '/partner',
+  path: '/partner',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedPlatnosciRoute = AuthenticatedPlatnosciRouteImport.update({
   id: '/platnosci',
   path: '/platnosci',
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/konsolidacja': typeof AuthenticatedKonsolidacjaRoute
   '/kurniki': typeof AuthenticatedKurnikiRoute
   '/magazyn': typeof AuthenticatedMagazynRoute
+  '/partner': typeof AuthenticatedPartnerRoute
   '/platnosci': typeof AuthenticatedPlatnosciRoute
   '/transport': typeof AuthenticatedTransportRoute
   '/ustawienia': typeof AuthenticatedUstawieniaRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/konsolidacja': typeof AuthenticatedKonsolidacjaRoute
   '/kurniki': typeof AuthenticatedKurnikiRoute
   '/magazyn': typeof AuthenticatedMagazynRoute
+  '/partner': typeof AuthenticatedPartnerRoute
   '/platnosci': typeof AuthenticatedPlatnosciRoute
   '/transport': typeof AuthenticatedTransportRoute
   '/ustawienia': typeof AuthenticatedUstawieniaRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_authenticated/konsolidacja': typeof AuthenticatedKonsolidacjaRoute
   '/_authenticated/kurniki': typeof AuthenticatedKurnikiRoute
   '/_authenticated/magazyn': typeof AuthenticatedMagazynRoute
+  '/_authenticated/partner': typeof AuthenticatedPartnerRoute
   '/_authenticated/platnosci': typeof AuthenticatedPlatnosciRoute
   '/_authenticated/transport': typeof AuthenticatedTransportRoute
   '/_authenticated/ustawienia': typeof AuthenticatedUstawieniaRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/konsolidacja'
     | '/kurniki'
     | '/magazyn'
+    | '/partner'
     | '/platnosci'
     | '/transport'
     | '/ustawienia'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/konsolidacja'
     | '/kurniki'
     | '/magazyn'
+    | '/partner'
     | '/platnosci'
     | '/transport'
     | '/ustawienia'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/_authenticated/konsolidacja'
     | '/_authenticated/kurniki'
     | '/_authenticated/magazyn'
+    | '/_authenticated/partner'
     | '/_authenticated/platnosci'
     | '/_authenticated/transport'
     | '/_authenticated/ustawienia'
@@ -371,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMagazynRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/partner': {
+      id: '/_authenticated/partner'
+      path: '/partner'
+      fullPath: '/partner'
+      preLoaderRoute: typeof AuthenticatedPartnerRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/platnosci': {
       id: '/_authenticated/platnosci'
       path: '/platnosci'
@@ -432,6 +451,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedKonsolidacjaRoute: typeof AuthenticatedKonsolidacjaRoute
   AuthenticatedKurnikiRoute: typeof AuthenticatedKurnikiRoute
   AuthenticatedMagazynRoute: typeof AuthenticatedMagazynRoute
+  AuthenticatedPartnerRoute: typeof AuthenticatedPartnerRoute
   AuthenticatedPlatnosciRoute: typeof AuthenticatedPlatnosciRoute
   AuthenticatedTransportRoute: typeof AuthenticatedTransportRoute
   AuthenticatedUstawieniaRoute: typeof AuthenticatedUstawieniaRoute
@@ -446,6 +466,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedKonsolidacjaRoute: AuthenticatedKonsolidacjaRoute,
   AuthenticatedKurnikiRoute: AuthenticatedKurnikiRoute,
   AuthenticatedMagazynRoute: AuthenticatedMagazynRoute,
+  AuthenticatedPartnerRoute: AuthenticatedPartnerRoute,
   AuthenticatedPlatnosciRoute: AuthenticatedPlatnosciRoute,
   AuthenticatedTransportRoute: AuthenticatedTransportRoute,
   AuthenticatedUstawieniaRoute: AuthenticatedUstawieniaRoute,
