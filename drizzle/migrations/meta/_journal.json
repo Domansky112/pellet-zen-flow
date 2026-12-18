@@ -134,6 +134,13 @@
       "when": 1797431076537,
       "tag": "0018_affiliate_partner_portal_access",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797628630966,
+      "tag": "0019_sync_fleet_drivers_to_employee_calendar",
+      "breakpoints": true
     }
   ]
 }

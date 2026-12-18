@@ -19,9 +19,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { deleteEmployee, listEmployees, syncDriversFromFleet, upsertEmployee } from "@/lib/employees.functions";
+import { deleteEmployee, listEmployees, upsertEmployee } from "@/lib/employees.functions";
 import { listDrivers } from "@/lib/admin.functions";
-import { Truck } from "lucide-react";
 
 export const TYPE_LABELS: Record<string, string> = {
   pracownik: "Pracownik fizyczny",
@@ -35,20 +34,6 @@ export function PhysicalWorkersCard() {
   const listFn = useServerFn(listEmployees);
   const saveFn = useServerFn(upsertEmployee);
   const delFn = useServerFn(deleteEmployee);
-  const syncFn = useServerFn(syncDriversFromFleet);
-
-  const sync = useMutation({
-    mutationFn: () => syncFn({}),
-    onSuccess: (r: any) => {
-      qc.invalidateQueries({ queryKey: ["employees"] });
-      toast.success(
-        r.imported > 0
-          ? `Zaimportowano ${r.imported} kierowców z floty`
-          : "Wszyscy kierowcy z floty są już na liście",
-      );
-    },
-    onError: (e: any) => toast.error(e.message),
-  });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -83,28 +68,24 @@ export function PhysicalWorkersCard() {
             <HardHat className="h-5 w-5" /> Użytkownicy bez konta / Pracownicy fizyczni
           </CardTitle>
           <CardDescription>
-            Stawki dniówkowe i akordowe używane w „Kalendarzu pracowniczym”.
+            Stawki dniówkowe i akordowe używane w „Kalendarzu pracowniczym”. Kierowcy z floty są dodawani automatycznie.
           </CardDescription>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="outline" disabled={sync.isPending} onClick={() => sync.mutate()}>
-            <Truck className="h-4 w-4 mr-1" />
-            {sync.isPending ? "Importowanie…" : "Importuj kierowców z floty"}
-          </Button>
-        <Dialog
-          open={open}
-          onOpenChange={(v) => {
-            setOpen(v);
-            if (!v) setEditing(null);
-          }}
-        >
-          <DialogTrigger asChild>
-            <Button size="sm">
-              <Plus className="h-4 w-4 mr-1" /> Dodaj pracownika
-            </Button>
-          </DialogTrigger>
-          <EmployeeDialog key={editing?.id ?? "new"} editing={editing} onSave={(v) => save.mutate(v)} pending={save.isPending} />
-        </Dialog>
+          <Dialog
+            open={open}
+            onOpenChange={(v) => {
+              setOpen(v);
+              if (!v) setEditing(null);
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button size="sm">
+                <Plus className="h-4 w-4 mr-1" /> Dodaj pracownika
+              </Button>
+            </DialogTrigger>
+            <EmployeeDialog key={editing?.id ?? "new"} editing={editing} onSave={(v) => save.mutate(v)} pending={save.isPending} />
+          </Dialog>
         </div>
       </CardHeader>
       <CardContent>
