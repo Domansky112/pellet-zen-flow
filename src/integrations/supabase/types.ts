@@ -2385,6 +2385,14 @@ export type Database = {
           stock_event_id: string
         }[]
       }
+      get_pending_import_hauls: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          hauls: number
+          tons: number
+          units: number
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -2561,6 +2569,10 @@ export type Database = {
             }
             Returns: Json
           }
+      settle_stock_lot_backorders: {
+        Args: { _lot_id: string }
+        Returns: number
+      }
       sync_delivery_history: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {

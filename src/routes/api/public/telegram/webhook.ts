@@ -64,7 +64,8 @@ async function renderStockSummary(admin: any) {
   for (const p of products) {
     const b = bal[p];
     lines.push(
-      `• <b>${PRODUCT_LABEL[p] ?? p}</b>: ${b.available.toFixed(1)} t dost. (fiz. ${b.physical.toFixed(1)} / rez. ${b.reserved.toFixed(1)})`,
+      `• <b>${PRODUCT_LABEL[p] ?? p}</b>: ${b.available.toFixed(1)} t dost. (fiz. ${b.physical.toFixed(1)} / rez. ${b.reserved.toFixed(1)})` +
+        (b.physical < 0 ? `\n   ⚠️ sprzedane na poczet dostaw: ${(-b.physical).toFixed(1)} t` : ""),
     );
   }
   return lines.join("\n");

@@ -141,6 +141,13 @@
       "when": 1797628630966,
       "tag": "0019_sync_fleet_drivers_to_employee_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798014168266,
+      "tag": "0020_settle_receipts_against_presold_stock",
+      "breakpoints": true
     }
   ]
 }

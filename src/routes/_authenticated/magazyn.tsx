@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Minus, Lock, Unlock, RefreshCw, Trash2, ExternalLink } from "lucide-react";
 import {
   listStockBalance,
+  getPendingImportHauls,
   listStockEvents,
   addStockEvent,
   reserveForLead,
@@ -28,11 +29,13 @@ import {
 } from "@/lib/stock.functions";
 import { listPickupLocations, estimateInboundFuelCost } from "@/lib/pickup.functions";
 import { formatLotOrigin } from "@/lib/lot-origin";
+import { backorderSummary } from "@/lib/stock-backorder";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDistanceToNow, format } from "date-fns";
 import { pl } from "date-fns/locale";
 
 const balanceQuery = queryOptions({ queryKey: ["stock", "balance"], queryFn: () => listStockBalance() });
+const pendingHaulsQuery = queryOptions({ queryKey: ["stock", "pending-hauls"], queryFn: () => getPendingImportHauls() });
 const eventsQuery = queryOptions({ queryKey: ["stock", "events"], queryFn: () => listStockEvents() });
 const openLeadsQuery = queryOptions({ queryKey: ["leads", "open"], queryFn: () => listOpenLeads() });
 const lotsQuery = queryOptions({ queryKey: ["stock", "lots"], queryFn: () => listStockLots() });
@@ -49,6 +52,7 @@ export const Route = createFileRoute("/_authenticated/magazyn")({
   loader: async ({ context }) => {
     await Promise.all([
       context.queryClient.ensureQueryData(balanceQuery),
+      context.queryClient.ensureQueryData(pendingHaulsQuery),
       context.queryClient.ensureQueryData(eventsQuery),
       context.queryClient.ensureQueryData(openLeadsQuery),
       context.queryClient.ensureQueryData(lotsQuery),
@@ -92,6 +96,7 @@ function tons(n: number) {
 function WarehousePage() {
   const qc = useQueryClient();
   const { data: balance } = useSuspenseQuery(balanceQuery);
+  const { data: pendingHauls } = useSuspenseQuery(pendingHaulsQuery);
   const { data: events } = useSuspenseQuery(eventsQuery);
   const { data: openLeads } = useSuspenseQuery(openLeadsQuery);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -157,7 +162,13 @@ function WarehousePage() {
           {PRODUCTS.map((p) => {
             const b = byProduct.get(p.key) ?? { physical: 0, reserved: 0, physicalUnits: 0 };
             return (
-              <StockPanel key={p.key} product={p} balance={b} openLeads={openLeads} />
+              <StockPanel
+                key={p.key}
+                product={p}
+                balance={b}
+                openLeads={openLeads}
+                pending={p.key === "pellet_bigbag" ? pendingHauls : null}
+              />
             );
           })}
         </div>
@@ -289,9 +300,12 @@ function StockPanel({
   product,
   balance,
   openLeads,
+  pending,
 }: {
   product: { key: Product; label: string; unit: string };
   balance: { physical: number; reserved: number; physicalUnits: number };
+  /** Kursy z importu odebrane, ale jeszcze niezaksięgowane (tylko Big Bagi). */
+  pending: { tons: number; units: number; hauls: number } | null;
   openLeads: Array<{
     id: string;
     name: string;
@@ -323,6 +337,14 @@ function StockPanel({
     ),
   );
   const availableUnits = Math.max(0, physicalUnits - reservedUnits);
+  const backorder = backorderSummary({
+    physical: balance.physical,
+    physicalUnits: balance.physicalUnits,
+    pendingTons: pending?.tons ?? 0,
+    pendingUnits: pending?.units ?? 0,
+  });
+  const withBags = (t: number, u: number) =>
+    `${tons(t)} t${isBigBag && u > 0 ? ` (${u} ${bagLabel(u)})` : ""}`;
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -360,6 +382,34 @@ function StockPanel({
             tone="bg-success"
             units={isBigBag ? availableUnits : null}
           />
+          {(backorder.presoldTons > 0 || backorder.pendingTons > 0) && (
+            <div className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm space-y-1.5" data-testid="backorder-box">
+              {backorder.presoldTons > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span>Sprzedane na poczet dostaw</span>
+                  <b>{withBags(backorder.presoldTons, backorder.presoldUnits)}</b>
+                </div>
+              )}
+              {backorder.pendingTons > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span>Odebrane, czeka na zaksięgowanie</span>
+                  <b>{withBags(backorder.pendingTons, backorder.pendingUnits)}</b>
+                </div>
+              )}
+              {backorder.presoldTons > 0 && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <span>{backorder.uncoveredTons > 0 ? "Po zaksięgowaniu zostanie do pokrycia" : "Po zaksięgowaniu zostanie na stanie"}</span>
+                  <b>{tons(backorder.uncoveredTons > 0 ? backorder.uncoveredTons : backorder.surplusTons)} t</b>
+                </div>
+              )}
+              {backorder.presoldTons > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Ten pellet został już wydany klientom. Kolejne przyjęcie najpierw pokryje te sprzedaże, a na stanie
+                  zostanie tylko nadwyżka.
+                </p>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 

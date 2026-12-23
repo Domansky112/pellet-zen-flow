@@ -21,6 +21,20 @@ export const listStockBalance = createServerFn({ method: "GET" })
     return data ?? [];
   });
 
+/** Kursy z importu odebrane, ale jeszcze niezaksięgowane w magazynie (Big Bagi). */
+export const getPendingImportHauls = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase.rpc("get_pending_import_hauls");
+    if (error) throw new Error(error.message);
+    const row = ((data ?? []) as any[])[0];
+    return {
+      tons: Number(row?.tons ?? 0),
+      units: Number(row?.units ?? 0),
+      hauls: Number(row?.hauls ?? 0),
+    };
+  });
+
 export const listStockEvents = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

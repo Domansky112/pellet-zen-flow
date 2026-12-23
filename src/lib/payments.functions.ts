@@ -13,6 +13,7 @@ import {
   assertAdminOnly,
   assertCanSettleLead,
 } from "@/lib/payments.shared";
+import { backorderSummary } from "@/lib/stock-backorder";
 
 // ─────────────────────────────────────────────────────────────
 // Nadchodzące transporty (planowane) — z leadami do pobrania
@@ -588,8 +589,18 @@ export const getWarehouseValue = createServerFn({ method: "GET" })
     await assertAdminOnly(context);
     const { data: bal, error: be } = await context.supabase
       .from("stock_balance")
-      .select("product, physical, reserved");
+      .select("product, physical, reserved, physical_units");
     if (be) throw new Error(be.message);
+
+    const { data: pendingRows } = await context.supabase.rpc("get_pending_import_hauls");
+    const pendingRow = ((pendingRows ?? []) as any[])[0];
+    const bigbag = (bal ?? []).find((r: any) => r.product === "pellet_bigbag") as any;
+    const backorder = backorderSummary({
+      physical: Number(bigbag?.physical ?? 0),
+      physicalUnits: Number(bigbag?.physical_units ?? 0),
+      pendingTons: Number(pendingRow?.tons ?? 0),
+      pendingUnits: Number(pendingRow?.units ?? 0),
+    });
 
     const { data: setting } = await context.supabase
       .from("system_settings")
@@ -626,7 +637,7 @@ export const getWarehouseValue = createServerFn({ method: "GET" })
     const totalTons = perProduct.reduce((s, r) => s + r.available, 0);
     const fifoValue = perProduct.reduce((s, r) => s + r.value, 0);
     const lotTons = perProduct.reduce((s, r) => s + r.lotTons, 0);
-    return { unitCost, totalTons, lotTons, totalValue: fifoValue, fifoValue, perProduct };
+    return { unitCost, totalTons, lotTons, totalValue: fifoValue, fifoValue, perProduct, backorder };
   });
 
 

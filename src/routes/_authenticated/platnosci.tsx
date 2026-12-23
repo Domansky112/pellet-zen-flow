@@ -177,6 +177,14 @@ function PaymentsPage() {
 }
 
 // ─── Bilans (przychód − koszty) ──────────────────────────────
+function fmtTonsBags(tons: number, bags: number) {
+  const t = `${tons.toLocaleString("pl-PL", { maximumFractionDigits: 2 })} t`;
+  if (!bags) return t;
+  const m10 = bags % 10, m100 = bags % 100;
+  const word = bags === 1 ? "big bag" : m10 >= 2 && m10 <= 4 && !(m100 >= 12 && m100 <= 14) ? "big bagi" : "big bagów";
+  return `${t} (${bags} ${word})`;
+}
+
 function BalanceHeader({ from, to, setFrom, setTo }: { from: string; to: string; setFrom: (v: string) => void; setTo: (v: string) => void }) {
   const qc = useQueryClient();
   const isAdmin = useIsAdmin();
@@ -288,7 +296,7 @@ function BalanceHeader({ from, to, setFrom, setTo }: { from: string; to: string;
             title="Koszt surowca (COGS Netto)"
             value={fmtPLN((s as any)?.cogsNet ?? 0)}
             tone="amber"
-            hint={`Brutto ${fmtPLN((s as any)?.cogs ?? 0)} przy VAT ${(s as any)?.cogsVatRate ?? 8}% · FIFO ${((s as any)?.cogsFifoTons ?? 0).toFixed(2)} t = ${fmtPLN((s as any)?.cogsFifo ?? 0)}${((s as any)?.cogsFallbackTons ?? 0) > 0 ? ` + ${((s as any)?.cogsFallbackTons ?? 0).toFixed(2)} t × ${fmtPLN((s as any)?.cogsUnitCost ?? 0)}/t` : ""}`}
+            hint={`Brutto ${fmtPLN((s as any)?.cogs ?? 0)} przy VAT ${(s as any)?.cogsVatRate ?? 8}% · FIFO ${((s as any)?.cogsFifoTons ?? 0).toFixed(2)} t = ${fmtPLN((s as any)?.cogsFifo ?? 0)}${((s as any)?.cogsFallbackTons ?? 0) > 0 ? ` + szacunkowo (na poczet dostaw / bez partii) ${((s as any)?.cogsFallbackTons ?? 0).toFixed(2)} t × ${fmtPLN((s as any)?.cogsUnitCost ?? 0)}/t` : ""}`}
           />
           <StatCard
             title="Koszty afiliacji"
@@ -355,6 +363,15 @@ function BalanceHeader({ from, to, setFrom, setTo }: { from: string; to: string;
                 <> · <Link to="/ustawienia" search={{ section: "config" } as any} className="text-primary underline">ustaw koszt jednostkowy</Link></>
               )}
             </div>
+            {(wh?.backorder?.presoldTons ?? 0) > 0 && (
+              <div className="text-xs mt-2 rounded-md bg-warning/15 px-2 py-1.5 text-foreground">
+                Sprzedane na poczet dostaw: <b>{fmtTonsBags(wh!.backorder.presoldTons, wh!.backorder.presoldUnits)}</b> — tego
+                pelletu nie ma już na magazynie, dlatego nie wchodzi do wartości.
+                {wh!.backorder.pendingTons > 0 && (
+                  <> Odebrane, czeka na zaksięgowanie: <b>{fmtTonsBags(wh!.backorder.pendingTons, wh!.backorder.pendingUnits)}</b>.</>
+                )}
+              </div>
+            )}
 
           </div>
           <div className="rounded-lg border bg-card p-4">
